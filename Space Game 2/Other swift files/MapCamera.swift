@@ -3,10 +3,13 @@ import simd
 
 struct MapCamera {
     static let defaultZoom = 1.0
+    static let overviewZoom = 1.5
     private static let maximumZoom = 9.85e14
 
     private(set) var zoom = defaultZoom
     private var orientation = simd_quatd(angle: 0, axis: SIMD3(0, 0, 1))
+
+    var isZoomedOut: Bool { zoom > Self.overviewZoom }
 
     // Zoom is kilometers per scene point. Depth is kept for sprite ordering.
     var projection: MapProjection {

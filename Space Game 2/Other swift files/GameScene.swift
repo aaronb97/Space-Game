@@ -3,7 +3,7 @@ import UIKit
 import UserNotifications
 
 final class GameScene: SKScene, UIGestureRecognizerDelegate {
-    private enum Panel { case flight, course, menu }
+    private enum Panel { case flight, course }
 
     private let notificationCenter = UNUserNotificationCenter.current()
     private let boostNotification = "Speed Boost"
@@ -30,14 +30,12 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     var currentPlanet: Planet? { progress.flight == nil ? planetDict[progress.dockedAt] : nil }
     var travelingTo: Planet? { progress.flight.flatMap { planetDict[$0.destination] } }
     var visited: Set<String> { progress.visited }
-    var flags: [String: Date] { progress.flags }
 
     private var consoleView: ConsoleView!
-    private var menuView: MenuView!
     private var consoleHeight: NSLayoutConstraint!
     private var consoleBottom: NSLayoutConstraint!
     private let setACourseButton = UIButton(type: .system)
-    private let menuButton = UIButton(type: .system)
+    private let consoleCourseButton = UIButton(type: .custom)
     private let cancelButton = UIButton(type: .system)
     let goButton = UIButton(type: .system)
     var planetSelection: Planet?
@@ -83,6 +81,11 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         consoleView = ConsoleView(gameScene: self)
         view.addSubview(consoleView)
 
+        consoleCourseButton.translatesAutoresizingMaskIntoConstraints = false
+        consoleCourseButton.accessibilityLabel = "Choose Destination"
+        consoleCourseButton.addTarget(self, action: #selector(buttonPressed), for: .touchUpInside)
+        consoleView.insertSubview(consoleCourseButton, at: 0)
+
         let safeArea = view.safeAreaLayoutGuide
         consoleHeight = consoleView.heightAnchor.constraint(equalToConstant: 225)
         consoleBottom = consoleView.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor, constant: -25)
@@ -100,16 +103,6 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
             view.addSubview(button)
         }
 
-        menuButton.translatesAutoresizingMaskIntoConstraints = false
-        menuButton.setImage(UIImage(named: "menuIcon")?.withRenderingMode(.alwaysOriginal), for: .normal)
-        menuButton.accessibilityLabel = "Menu"
-        menuButton.addTarget(self, action: #selector(buttonPressed), for: .touchUpInside)
-        view.addSubview(menuButton)
-
-        menuView = MenuView(frame: view.bounds, gamescene: self)
-        menuView.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(menuView)
-
         let courseTop = setACourseButton.topAnchor.constraint(equalTo: safeArea.topAnchor, constant: view.bounds.height / 4)
         courseTop.priority = .defaultHigh
         NSLayoutConstraint.activate([
@@ -117,6 +110,10 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
             consoleView.widthAnchor.constraint(equalToConstant: 300),
             consoleHeight,
             consoleBottom,
+            consoleCourseButton.topAnchor.constraint(equalTo: consoleView.topAnchor),
+            consoleCourseButton.leadingAnchor.constraint(equalTo: consoleView.leadingAnchor),
+            consoleCourseButton.trailingAnchor.constraint(equalTo: consoleView.trailingAnchor),
+            consoleCourseButton.bottomAnchor.constraint(equalTo: consoleView.bottomAnchor),
             courseTop,
             setACourseButton.bottomAnchor.constraint(lessThanOrEqualTo: consoleView.topAnchor, constant: -8),
             setACourseButton.centerXAnchor.constraint(equalTo: safeArea.centerXAnchor),
@@ -129,15 +126,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
             cancelButton.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor, constant: -20),
             cancelButton.centerXAnchor.constraint(equalTo: safeArea.centerXAnchor),
             cancelButton.widthAnchor.constraint(equalToConstant: 100),
-            cancelButton.heightAnchor.constraint(equalToConstant: 36),
-            menuButton.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor, constant: -15),
-            menuButton.topAnchor.constraint(equalTo: safeArea.topAnchor, constant: 15),
-            menuButton.widthAnchor.constraint(equalToConstant: 30),
-            menuButton.heightAnchor.constraint(equalToConstant: 30),
-            menuView.topAnchor.constraint(equalTo: view.topAnchor),
-            menuView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            menuView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            menuView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            cancelButton.heightAnchor.constraint(equalToConstant: 36)
         ])
 
         let drag = UIPanGestureRecognizer(target: self, action: #selector(dragCamera))
@@ -154,7 +143,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
     @objc private func buttonPressed(_ button: UIButton) {
         switch button {
-        case setACourseButton:
+        case setACourseButton, consoleCourseButton:
             refresh(at: Date(), updateStatus: true)
             showPanel(.course)
         case goButton:
@@ -173,8 +162,6 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
             }
         case cancelButton:
             showPanel(.flight)
-        case menuButton:
-            showPanel(.menu)
         default:
             break
         }
@@ -188,8 +175,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
         goButton.isHidden = true
         cancelButton.isHidden = !showingCourse
-        menuView.isHidden = panel != .menu
-        updateControlsForZoom()
+        updateCourseControls()
 
         if showingCourse {
             consoleView.preparePlanetList()
@@ -207,20 +193,18 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         }
     }
 
-    func hideMenu() {
-        showPanel(.flight)
-    }
-
-    private func updateControlsForZoom() {
+    private func updateCourseControls() {
         let showingFlight = panel == .flight
-        let zoomedOut = mapCamera.zoom > 1.5
-        consoleView.isHidden = panel == .menu || (showingFlight && zoomedOut)
-        setACourseButton.isHidden = !showingFlight || zoomedOut
-        menuButton.isHidden = !showingFlight
+        consoleView.isHidden = showingFlight && mapCamera.isZoomedOut
+        consoleCourseButton.isHidden = !showingFlight
+        setACourseButton.isHidden = !showingFlight || mapCamera.isZoomedOut || progress.flight != nil
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        panel == .flight && (!(gestureRecognizer is UITapGestureRecognizer) || mapCamera.zoom > MapCamera.defaultZoom)
+        guard panel == .flight else { return false }
+        if gestureRecognizer is UIPanGestureRecognizer { return mapCamera.isZoomedOut }
+        if gestureRecognizer is UITapGestureRecognizer { return mapCamera.zoom > MapCamera.defaultZoom }
+        return true
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
@@ -228,7 +212,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         if touchedView.isDescendant(of: consoleView) {
             return gestureRecognizer is UIPinchGestureRecognizer || gestureRecognizer is UIRotationGestureRecognizer
         }
-        return !touchedView.isDescendant(of: setACourseButton) && !touchedView.isDescendant(of: menuButton)
+        return !touchedView.isDescendant(of: setACourseButton)
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
@@ -255,7 +239,8 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     }
 
     @objc private func dragCamera(_ gesture: UIPanGestureRecognizer) {
-        guard gesture.state == .began || gesture.state == .changed, gesture.numberOfTouches == 1 else { return }
+        guard gesture.state == .began || gesture.state == .changed,
+              gesture.numberOfTouches == 1, mapCamera.isZoomedOut else { return }
         cameraReturn = nil
         mapCamera.drag(by: gesture.translation(in: view))
         gesture.setTranslation(.zero, in: view)
@@ -268,9 +253,9 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     }
 
     private func cameraChanged(fromZoom previousZoom: Double) {
-        if (previousZoom > 1.5) != (mapCamera.zoom > 1.5) {
-            updateControlsForZoom()
-            for tile in starfields { tile.isHidden = mapCamera.zoom > 1.5 }
+        if (previousZoom > MapCamera.overviewZoom) != mapCamera.isZoomedOut {
+            updateCourseControls()
+            for tile in starfields { tile.isHidden = mapCamera.isZoomedOut }
         }
         invalidateMapProjection()
     }
@@ -334,7 +319,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
             let surface = center - heading * min(distance, destination.radius)
             shipPosition = origin + (surface - origin) * flight.fraction(at: now)
             shipHeading = heading
-            if distance > 0 && animationDuration > 0 && mapCamera.zoom <= 1.5 {
+            if distance > 0 && animationDuration > 0 && !mapCamera.isZoomedOut {
                 moveStarfield(speed: flight.speed, elapsed: animationDuration)
             }
         } else if changedDay || wasFlying, let planet = currentPlanet, let center = centers[progress.dockedAt] {
@@ -353,11 +338,10 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
             switch event {
             case .boost:
                 consoleView.setNotification("Your speed has doubled!")
-            case let .arrival(newFlag):
+            case .arrival:
                 updateRocketAppearance()
-                if let newFlag {
-                    consoleView.setNotification("You collected the \(newFlag) flag!")
-                }
+                updateCourseControls()
+                consoleView.setNotification("You have landed on \(progress.dockedAt)")
             }
         }
 

@@ -38,7 +38,7 @@ struct Flight: Codable {
 struct GameProgress: Codable {
     enum Event: Equatable {
         case boost
-        case arrival(newFlag: String?)
+        case arrival
     }
 
     private static let saveKey = "spaceGame.progress.v1"
@@ -46,7 +46,6 @@ struct GameProgress: Codable {
     private(set) var dockedAt = OrbitCatalog.startingDestination
     private(set) var dockDirection = SpacePoint(0, 1, 0)
     private(set) var visited: Set<String> = [OrbitCatalog.startingDestination]
-    private(set) var flags: [String: Date] = [:]
     private(set) var flight: Flight?
 
     mutating func setCourse(to destination: String, from position: SpacePoint, centers: [String: SpacePoint],
@@ -67,10 +66,7 @@ struct GameProgress: Codable {
             dockedAt = flight.destination
             visited.insert(dockedAt)
             self.flight = nil
-
-            guard flags[dockedAt] == nil else { return .arrival(newFlag: nil) }
-            flags[dockedAt] = flight.arrivesAt
-            return .arrival(newFlag: dockedAt)
+            return .arrival
         }
         if date >= flight.nextBoost {
             flight.boost(at: date)
@@ -94,21 +90,10 @@ struct GameProgress: Codable {
             return progress
         }
 
-        // Import on-device saves from the earlier offline build, including flights and unranked flags.
+        // Import on-device saves from the earlier offline build.
         var progress = Self()
         if let visited = defaults.dictionary(forKey: "offline.traveledTo") as? [String: Bool] {
             progress.visited.formUnion(visited.filter { $0.value }.map { canonicalName($0.key) }.filter(isDestination))
-        }
-        if let flags = defaults.dictionary(forKey: "offline.flags") as? [String: [String: Any]] {
-            for (label, record) in flags {
-                let flagName = label.components(separatedBy: " Flag").first ?? label
-                guard !flagName.isEmpty else { continue }
-                let name = canonicalName(flagName)
-                let date = Date(timeIntervalSince1970: (record["timestamp"] as? Double ?? 0) / 1_000)
-                if isDestination(name) {
-                    progress.flags[name] = min(date, progress.flags[name] ?? date)
-                }
-            }
         }
         if let record = defaults.dictionary(forKey: "offline.position") {
             if let name = record["currentPlanet"] as? String, isDestination(canonicalName(name)) {
