@@ -20,6 +20,8 @@
 		4ECFDEF522447B31002457BC /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 4ECFDEF322447B31002457BC /* LaunchScreen.storyboard */; };
 		3CE0C38F0D3542B1B2F9638F /* OrbitCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A381FFA906B04A2E966D5782 /* OrbitCatalog.swift */; };
 		03658986AB4E4449A4F2AC12 /* GameProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8318F364F17B49B7A5D3515B /* GameProgress.swift */; };
+		21B65873B43B4320B7E9D380 /* MapCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C2EF98A963140DA8E103963 /* MapCamera.swift */; };
+		8E40FDB4A7954A3AAC68B6C2 /* OrbitTrailLayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E4978BE09B7433BA52FD151 /* OrbitTrailLayer.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -38,6 +40,8 @@
 		4ECFDEF622447B31002457BC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A381FFA906B04A2E966D5782 /* OrbitCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitCatalog.swift; sourceTree = "<group>"; };
 		8318F364F17B49B7A5D3515B /* GameProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameProgress.swift; sourceTree = "<group>"; };
+		1C2EF98A963140DA8E103963 /* MapCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapCamera.swift; sourceTree = "<group>"; };
+		5E4978BE09B7433BA52FD151 /* OrbitTrailLayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitTrailLayer.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -91,6 +95,8 @@
 				4ECFDEE422447B2E002457BC /* AppDelegate.swift */,
 				A381FFA906B04A2E966D5782 /* OrbitCatalog.swift */,
 				8318F364F17B49B7A5D3515B /* GameProgress.swift */,
+				1C2EF98A963140DA8E103963 /* MapCamera.swift */,
+				5E4978BE09B7433BA52FD151 /* OrbitTrailLayer.swift */,
 				4ECFDEEA22447B2E002457BC /* GameScene.swift */,
 				4E81B4DD224FC7EA0010FA9C /* Utility.swift */,
 				4E294705225BD45800CF996B /* Extensions.swift */,
@@ -201,6 +207,8 @@
 			files = (
 				3CE0C38F0D3542B1B2F9638F /* OrbitCatalog.swift in Sources */,
 				03658986AB4E4449A4F2AC12 /* GameProgress.swift in Sources */,
+				21B65873B43B4320B7E9D380 /* MapCamera.swift in Sources */,
+				8E40FDB4A7954A3AAC68B6C2 /* OrbitTrailLayer.swift in Sources */,
 				4ECFDEEB22447B2E002457BC /* GameScene.swift in Sources */,
 				4E10BFDF22624761009255A1 /* PlanetLabel.swift in Sources */,
 				4E0B8FC322456AF5006402FA /* Planet.swift in Sources */,

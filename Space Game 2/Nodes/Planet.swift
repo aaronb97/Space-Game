@@ -4,7 +4,6 @@ import UIKit
 final class Planet: SKShapeNode {
     let destination: OrbitCatalog.Destination
     var radius: Double { destination.radius }
-    private(set) var distance = 0.0
 
     init(destination: OrbitCatalog.Destination) {
         self.destination = destination
@@ -14,12 +13,8 @@ final class Planet: SKShapeNode {
         let color = UIColor(destination.color)
         fillColor = color
         strokeColor = color
+        lineWidth = 0
         name = destination.name
-    }
-
-    func calculateDistance() {
-        // SpriteKit stores the destination center relative to the ship, in kilometers.
-        distance = max(0, hypot(position.x, position.y) - radius)
     }
 
     required init?(coder: NSCoder) {

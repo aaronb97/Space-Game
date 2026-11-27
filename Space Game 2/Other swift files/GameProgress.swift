@@ -44,7 +44,7 @@ struct GameProgress: Codable {
     private static let saveKey = "spaceGame.progress.v1"
 
     private(set) var dockedAt = OrbitCatalog.startingDestination
-    private(set) var dockDirection = SpacePoint(0, 1)
+    private(set) var dockDirection = SpacePoint(0, 1, 0)
     private(set) var visited: Set<String> = [OrbitCatalog.startingDestination]
     private(set) var flags: [String: Date] = [:]
     private(set) var flight: Flight?
@@ -62,8 +62,8 @@ struct GameProgress: Codable {
         guard var flight, let center = centers[flight.destination] else { return nil }
         if date >= flight.arrivesAt {
             let difference = flight.origin(relativeTo: centers) - center
-            let magnitude = hypot(difference.x, difference.y)
-            dockDirection = magnitude > 0 ? difference / magnitude : SpacePoint(0, 1)
+            let magnitude = difference.length
+            dockDirection = magnitude > 0 ? difference / magnitude : SpacePoint(0, 1, 0)
             dockedAt = flight.destination
             visited.insert(dockedAt)
             self.flight = nil
@@ -125,7 +125,7 @@ struct GameProgress: Codable {
                 let boost = (record["nextSpeedBoostTime"] as? Double).flatMap { value in
                     value.isFinite && value < Double(Int.max) ? Date(timeIntervalSince1970: value / 1_000) : nil
                 }
-                progress.flight = Flight(destination: canonicalName(name), origin: SpacePoint(x / 100, y / 100),
+                progress.flight = Flight(destination: canonicalName(name), origin: SpacePoint(x / 100, y / 100, 0),
                                          departure: nil, departureCenter: nil, startedAt: start,
                                          arrivesAt: arrivalDate, speed: speed,
                                          nextBoost: boost ?? start.addingTimeInterval(Flight.boostInterval))

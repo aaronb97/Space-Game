@@ -13,6 +13,8 @@ xcodebuild -project 'Space Game 2.xcodeproj' -scheme 'Space Game 2' \
 
 ## The map
 
-The app calculates positions at the start of each local calendar day. The map projects the resulting orbits onto the ecliptic plane. The main planets use [JPL's approximate orbital equations](https://ssd.jpl.nasa.gov/planets/approx_pos.html). Minor bodies and many moons use orbits fitted to the original Horizons data. Distant stars have fixed positions on the map.
+The app calculates 3D positions at the start of each local calendar day and projects them onto a 2D map. Drag with one finger to tilt the view, pinch to zoom, and twist with two fingers to roll the view. Double-tap the map while zoomed out to return to the default close-up. Trails extend back roughly a quarter of an orbit, with moons shown relative to their parent bodies.
+
+The main planets use [JPL's approximate orbital equations](https://ssd.jpl.nasa.gov/planets/approx_pos.html). Minor bodies and many moons use orbits fitted to the original Horizons data. Distant stars have fixed positions on the map.
 
 <img src="gifs/zoom-out.gif" width="350" alt="Zooming out on the solar system map">

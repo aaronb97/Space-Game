@@ -120,11 +120,13 @@ class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource{
         setView(view: timeToSpeedBoostLabel, hide: true)
         setView(view: infoLabel, hide: false)
         
-        planetArray = Array(gameScene.planetDict.values)
-        planetArray.sort {
-            if $0.distance == $1.distance { return $0.destination.name < $1.destination.name }
-            return $0.distance < $1.distance
-        }
+        planetArray = gameScene.planetDict.values
+            .map { (planet: $0, distance: gameScene.distance(to: $0)) }
+            .sorted {
+                if $0.distance == $1.distance { return $0.planet.destination.name < $1.planet.destination.name }
+                return $0.distance < $1.distance
+            }
+            .map(\.planet)
         pickerView.reloadAllComponents()
         setView(view: pickerView, hide: false)
         guard !planetArray.isEmpty else { return }
@@ -191,10 +193,8 @@ class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource{
 
         let planet = planetArray[row]
         let name = planet.destination.name
-        planet.calculateDistance()
-
         var details = [
-            "Distance: \(formatDistance(planet.distance))",
+            "Distance: \(formatDistance(gameScene.distance(to: planet)))",
             "Type: \(planet.destination.type)",
             "Radius: \(formatDistance(planet.radius))"
         ]
