@@ -1,0 +1,32 @@
+README.md
+  h_58c8c93248027d 16-18
+"Space Game 2.xcodeproj/project.pbxproj"
+  h_58c8c93248027d 23-24,43-44,98-99,210-211
+"Space Game 2/Nodes/Planet.swift"
+  h_58c8c93248027d 16
+"Space Game 2/Nodes/PlanetLabel.swift"
+  h_58c8c93248027d 2,6,10-12,17-18
+"Space Game 2/Other swift files/GameProgress.swift"
+  h_58c8c93248027d 47,65-66,128
+"Space Game 2/Other swift files/GameScene.swift"
+  h_58c8c93248027d 11-14,26,48-50,53,59,64-65,69,77-81,143-147,166,216-218,223-231,236,240-243,245-247,249-255,257-273,275,278-280,290-296,298-300,316,326-327,332,336-338,343,346-347,369-373,438-452,454-474,477-480,482-490,492-496,499-501,524-525
+"Space Game 2/Other swift files/MapCamera.swift"
+  h_58c8c93248027d 1-55
+"Space Game 2/Other swift files/OrbitCatalog.swift"
+  h_58c8c93248027d 2,4-39,61-66,74-90,95,100,102-103,105-106,151-152,154-155,187-188,193-194,199-219,221,235,240,242,248,250,252,254,260,262,264,266,268,270,292,300,338,340,357-358,360-361
+"Space Game 2/Other swift files/OrbitTrailLayer.swift"
+  h_58c8c93248027d 1-160
+"Space Game 2/Views/ConsoleView.swift"
+  h_58c8c93248027d 123-129,197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d9adbbc8e6a5095ba0d23b0db4c15411f6239673",
+  "prompts": {},
+  "humans": {
+    "h_58c8c93248027d": {
+      "author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
