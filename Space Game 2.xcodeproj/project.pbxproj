@@ -7,45 +7,37 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		2F0A4A174E6515A507A769E0 /* Pods_Space_Game_2.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E68F82533FA6DF165739AF12 /* Pods_Space_Game_2.framework */; };
 		4E0B8FC322456AF5006402FA /* Planet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E0B8FC222456AF5006402FA /* Planet.swift */; };
-		4E0DC7D42246B9FC00805BF8 /* SignInViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E0DC7D32246B9FC00805BF8 /* SignInViewController.swift */; };
 		4E10BFDF22624761009255A1 /* PlanetLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E10BFDE22624761009255A1 /* PlanetLabel.swift */; };
-		4E294704225A893D00CF996B /* Words.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E294703225A893D00CF996B /* Words.swift */; };
 		4E294706225BD45800CF996B /* Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E294705225BD45800CF996B /* Extensions.swift */; };
 		4E294708225EC24D00CF996B /* ConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E294707225EC24D00CF996B /* ConsoleView.swift */; };
 		4E29470B225FA5AD00CF996B /* MenuView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E29470A225FA5AD00CF996B /* MenuView.swift */; };
 		4E81B4DE224FC7EA0010FA9C /* Utility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E81B4DD224FC7EA0010FA9C /* Utility.swift */; };
-		4E936C4822625F57003AD355 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 4E936C4722625F56003AD355 /* GoogleService-Info.plist */; };
 		4EA19CBC2266629100A575B7 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4EA19CBB2266629100A575B7 /* Assets.xcassets */; };
 		4ECFDEE522447B2E002457BC /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ECFDEE422447B2E002457BC /* AppDelegate.swift */; };
 		4ECFDEEB22447B2E002457BC /* GameScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ECFDEEA22447B2E002457BC /* GameScene.swift */; };
 		4ECFDEED22447B2E002457BC /* GameViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ECFDEEC22447B2E002457BC /* GameViewController.swift */; };
-		4ECFDEF022447B2E002457BC /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 4ECFDEEE22447B2E002457BC /* Main.storyboard */; };
 		4ECFDEF522447B31002457BC /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 4ECFDEF322447B31002457BC /* LaunchScreen.storyboard */; };
+		3CE0C38F0D3542B1B2F9638F /* OrbitCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A381FFA906B04A2E966D5782 /* OrbitCatalog.swift */; };
+		03658986AB4E4449A4F2AC12 /* GameProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8318F364F17B49B7A5D3515B /* GameProgress.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		4C3A7864F4306EC34CC88ADE /* Pods-Space Game 2.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Space Game 2.release.xcconfig"; path = "Pods/Target Support Files/Pods-Space Game 2/Pods-Space Game 2.release.xcconfig"; sourceTree = "<group>"; };
 		4E0B8FC222456AF5006402FA /* Planet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Planet.swift; sourceTree = "<group>"; };
-		4E0DC7D32246B9FC00805BF8 /* SignInViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInViewController.swift; sourceTree = "<group>"; };
 		4E10BFDE22624761009255A1 /* PlanetLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanetLabel.swift; sourceTree = "<group>"; };
-		4E294703225A893D00CF996B /* Words.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Words.swift; sourceTree = "<group>"; };
 		4E294705225BD45800CF996B /* Extensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Extensions.swift; sourceTree = "<group>"; };
 		4E294707225EC24D00CF996B /* ConsoleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsoleView.swift; sourceTree = "<group>"; };
 		4E29470A225FA5AD00CF996B /* MenuView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuView.swift; sourceTree = "<group>"; };
 		4E81B4DD224FC7EA0010FA9C /* Utility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utility.swift; sourceTree = "<group>"; };
-		4E936C4722625F56003AD355 /* GoogleService-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		4EA19CBB2266629100A575B7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		4ECFDEE122447B2E002457BC /* Space Game 2.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Space Game 2.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		4ECFDEE422447B2E002457BC /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		4ECFDEEA22447B2E002457BC /* GameScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameScene.swift; sourceTree = "<group>"; };
 		4ECFDEEC22447B2E002457BC /* GameViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameViewController.swift; sourceTree = "<group>"; };
-		4ECFDEEF22447B2E002457BC /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		4ECFDEF422447B31002457BC /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		4ECFDEF622447B31002457BC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		E68F82533FA6DF165739AF12 /* Pods_Space_Game_2.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Space_Game_2.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		FC3B3C678C6FFE31225338A8 /* Pods-Space Game 2.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Space Game 2.debug.xcconfig"; path = "Pods/Target Support Files/Pods-Space Game 2/Pods-Space Game 2.debug.xcconfig"; sourceTree = "<group>"; };
+		A381FFA906B04A2E966D5782 /* OrbitCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitCatalog.swift; sourceTree = "<group>"; };
+		8318F364F17B49B7A5D3515B /* GameProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameProgress.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -53,7 +45,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				2F0A4A174E6515A507A769E0 /* Pods_Space_Game_2.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -82,7 +73,6 @@
 			isa = PBXGroup;
 			children = (
 				4ECFDEEC22447B2E002457BC /* GameViewController.swift */,
-				4E0DC7D32246B9FC00805BF8 /* SignInViewController.swift */,
 			);
 			path = "View Controllers";
 			sourceTree = "<group>";
@@ -91,7 +81,6 @@
 			isa = PBXGroup;
 			children = (
 				4ECFDEF322447B31002457BC /* LaunchScreen.storyboard */,
-				4ECFDEEE22447B2E002457BC /* Main.storyboard */,
 			);
 			path = Storyboards;
 			sourceTree = "<group>";
@@ -100,9 +89,10 @@
 			isa = PBXGroup;
 			children = (
 				4ECFDEE422447B2E002457BC /* AppDelegate.swift */,
+				A381FFA906B04A2E966D5782 /* OrbitCatalog.swift */,
+				8318F364F17B49B7A5D3515B /* GameProgress.swift */,
 				4ECFDEEA22447B2E002457BC /* GameScene.swift */,
 				4E81B4DD224FC7EA0010FA9C /* Utility.swift */,
-				4E294703225A893D00CF996B /* Words.swift */,
 				4E294705225BD45800CF996B /* Extensions.swift */,
 			);
 			path = "Other swift files";
@@ -113,8 +103,6 @@
 			children = (
 				4ECFDEE322447B2E002457BC /* Space Game 2 */,
 				4ECFDEE222447B2E002457BC /* Products */,
-				85249FFF33D2A0790F946B10 /* Pods */,
-				B7A73BDB15902F3F4666133C /* Frameworks */,
 			);
 			sourceTree = "<group>";
 		};
@@ -135,27 +123,9 @@
 				4E81B4DA224FC79B0010FA9C /* Storyboards */,
 				4E81B4D8224FC75D0010FA9C /* View Controllers */,
 				4ECFDEF622447B31002457BC /* Info.plist */,
-				4E936C4722625F56003AD355 /* GoogleService-Info.plist */,
 				4EA19CBB2266629100A575B7 /* Assets.xcassets */,
 			);
 			path = "Space Game 2";
-			sourceTree = "<group>";
-		};
-		85249FFF33D2A0790F946B10 /* Pods */ = {
-			isa = PBXGroup;
-			children = (
-				FC3B3C678C6FFE31225338A8 /* Pods-Space Game 2.debug.xcconfig */,
-				4C3A7864F4306EC34CC88ADE /* Pods-Space Game 2.release.xcconfig */,
-			);
-			name = Pods;
-			sourceTree = "<group>";
-		};
-		B7A73BDB15902F3F4666133C /* Frameworks */ = {
-			isa = PBXGroup;
-			children = (
-				E68F82533FA6DF165739AF12 /* Pods_Space_Game_2.framework */,
-			);
-			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -165,12 +135,9 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 4ECFDEF922447B31002457BC /* Build configuration list for PBXNativeTarget "Space Game 2" */;
 			buildPhases = (
-				5FC2CAA42A1559BF8603248C /* [CP] Check Pods Manifest.lock */,
 				4ECFDEDD22447B2E002457BC /* Sources */,
 				4ECFDEDE22447B2E002457BC /* Frameworks */,
 				4ECFDEDF22447B2E002457BC /* Resources */,
-				6CBFEFA5864FE1E2D4AABCE6 /* [CP] Embed Pods Frameworks */,
-				BF9EA9B6B15796909BA26192 /* [CP] Copy Pods Resources */,
 			);
 			buildRules = (
 			);
@@ -220,8 +187,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				4E936C4822625F57003AD355 /* GoogleService-Info.plist in Resources */,
-				4ECFDEF022447B2E002457BC /* Main.storyboard in Resources */,
 				4EA19CBC2266629100A575B7 /* Assets.xcassets in Resources */,
 				4ECFDEF522447B31002457BC /* LaunchScreen.storyboard in Resources */,
 			);
@@ -229,89 +194,13 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
-/* Begin PBXShellScriptBuildPhase section */
-		5FC2CAA42A1559BF8603248C /* [CP] Check Pods Manifest.lock */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
-				"${PODS_ROOT}/Manifest.lock",
-			);
-			name = "[CP] Check Pods Manifest.lock";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"$(DERIVED_FILE_DIR)/Pods-Space Game 2-checkManifestLockResult.txt",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
-			showEnvVarsInLog = 0;
-		};
-		6CBFEFA5864FE1E2D4AABCE6 /* [CP] Embed Pods Frameworks */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-				"${SRCROOT}/Pods/Target Support Files/Pods-Space Game 2/Pods-Space Game 2-frameworks.sh",
-				"${BUILT_PRODUCTS_DIR}/GTMSessionFetcher/GTMSessionFetcher.framework",
-				"${BUILT_PRODUCTS_DIR}/GoogleToolboxForMac/GoogleToolboxForMac.framework",
-				"${BUILT_PRODUCTS_DIR}/GoogleUtilities/GoogleUtilities.framework",
-				"${BUILT_PRODUCTS_DIR}/leveldb-library/leveldb.framework",
-				"${BUILT_PRODUCTS_DIR}/nanopb/nanopb.framework",
-			);
-			name = "[CP] Embed Pods Frameworks";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/GTMSessionFetcher.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/GoogleToolboxForMac.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/GoogleUtilities.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/leveldb.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/nanopb.framework",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${SRCROOT}/Pods/Target Support Files/Pods-Space Game 2/Pods-Space Game 2-frameworks.sh\"\n";
-			showEnvVarsInLog = 0;
-		};
-		BF9EA9B6B15796909BA26192 /* [CP] Copy Pods Resources */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-				"${SRCROOT}/Pods/Target Support Files/Pods-Space Game 2/Pods-Space Game 2-resources.sh",
-				"${PODS_ROOT}/GoogleSignIn/Resources/GoogleSignIn.bundle",
-			);
-			name = "[CP] Copy Pods Resources";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleSignIn.bundle",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${SRCROOT}/Pods/Target Support Files/Pods-Space Game 2/Pods-Space Game 2-resources.sh\"\n";
-			showEnvVarsInLog = 0;
-		};
-/* End PBXShellScriptBuildPhase section */
-
 /* Begin PBXSourcesBuildPhase section */
 		4ECFDEDD22447B2E002457BC /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				4E294704225A893D00CF996B /* Words.swift in Sources */,
+				3CE0C38F0D3542B1B2F9638F /* OrbitCatalog.swift in Sources */,
+				03658986AB4E4449A4F2AC12 /* GameProgress.swift in Sources */,
 				4ECFDEEB22447B2E002457BC /* GameScene.swift in Sources */,
 				4E10BFDF22624761009255A1 /* PlanetLabel.swift in Sources */,
 				4E0B8FC322456AF5006402FA /* Planet.swift in Sources */,
@@ -319,7 +208,6 @@
 				4E294708225EC24D00CF996B /* ConsoleView.swift in Sources */,
 				4E29470B225FA5AD00CF996B /* MenuView.swift in Sources */,
 				4ECFDEED22447B2E002457BC /* GameViewController.swift in Sources */,
-				4E0DC7D42246B9FC00805BF8 /* SignInViewController.swift in Sources */,
 				4ECFDEE522447B2E002457BC /* AppDelegate.swift in Sources */,
 				4E81B4DE224FC7EA0010FA9C /* Utility.swift in Sources */,
 			);
@@ -328,14 +216,6 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXVariantGroup section */
-		4ECFDEEE22447B2E002457BC /* Main.storyboard */ = {
-			isa = PBXVariantGroup;
-			children = (
-				4ECFDEEF22447B2E002457BC /* Base */,
-			);
-			name = Main.storyboard;
-			sourceTree = "<group>";
-		};
 		4ECFDEF322447B31002457BC /* LaunchScreen.storyboard */ = {
 			isa = PBXVariantGroup;
 			children = (
@@ -379,7 +259,6 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -398,7 +277,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 11.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -440,7 +319,6 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -453,7 +331,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 11.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = iphoneos;
@@ -465,14 +343,13 @@
 		};
 		4ECFDEFA22447B31002457BC /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = FC3B3C678C6FFE31225338A8 /* Pods-Space Game 2.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_STYLE = Manual;
+				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 19;
 				DEVELOPMENT_TEAM = SZ3Q2Y73R2;
 				INFOPLIST_FILE = "Space Game 2/Info.plist";
-				IPHONEOS_DEPLOYMENT_TARGET = 10.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -480,7 +357,7 @@
 				MARKETING_VERSION = 0.3.7;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.aaronbecker.Space-Game-3";
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				PROVISIONING_PROFILE_SPECIFIER = "Space Game";
+
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -488,14 +365,13 @@
 		};
 		4ECFDEFB22447B31002457BC /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 4C3A7864F4306EC34CC88ADE /* Pods-Space Game 2.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_STYLE = Manual;
+				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 19;
 				DEVELOPMENT_TEAM = SZ3Q2Y73R2;
 				INFOPLIST_FILE = "Space Game 2/Info.plist";
-				IPHONEOS_DEPLOYMENT_TARGET = 10.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -503,7 +379,7 @@
 				MARKETING_VERSION = 0.3.7;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.aaronbecker.Space-Game-3";
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				PROVISIONING_PROFILE_SPECIFIER = "Space Game";
+
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};

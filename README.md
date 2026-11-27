@@ -1,22 +1,18 @@
-# Space-Game
+# Space Game
 
-Space game is a multiplayer game where players travel to planets, moons, stars, etc in real time (while the app is not open). The sizes and distances between
-objects are realistic and to scale. Players start on Earth and choose a destination with a starting speed of 50,000 km / hour.
-Players are able to double their speed when opening the app after a period of 12 hours,
-effectively providing exponential growth.
+Space Game is an offline iOS game about traveling to planets, moons, and stars in real time. You start on Earth and depart at 50,000 km/h. During a trip, a speed boost becomes available every 12 hours. The app applies it while you play or when you next open the game. When you land, you collect the destination's flag. Trips, flags, and discovered destinations are saved on the device.
 
-First-time player sequence:
+## Build
 
-<img src="gifs/intro.gif" width="350">
+The app supports iOS 15 and later, and uses Apple's SDK frameworks. Build the Xcode project from the command line:
 
-The relative position of objects to Earth and eachother is realistic as well (updated on a daily basis, z-axis is flattened)
-<img src="gifs/zoom-out.gif" width="350">
+```sh
+xcodebuild -project 'Space Game 2.xcodeproj' -scheme 'Space Game 2' \
+  -destination 'generic/platform=iOS Simulator' build
+```
 
-When players land on an object, they collect a flag with the planet depicted as well as a number indicating if they were the first to land there or how many people
-landed there before them:
+## The map
 
-<img src="gifs/flags.gif" width="350">
+The app calculates positions at the start of each local calendar day. The map projects the resulting orbits onto the ecliptic plane. The main planets use [JPL's approximate orbital equations](https://ssd.jpl.nasa.gov/planets/approx_pos.html). Minor bodies and many moons use orbits fitted to the original Horizons data. Distant stars have fixed positions on the map.
 
-Example notification:
-
-<img src="gifs/notification.PNG" width="350">
+<img src="gifs/zoom-out.gif" width="350" alt="Zooming out on the solar system map">

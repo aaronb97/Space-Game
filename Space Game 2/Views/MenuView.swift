@@ -11,26 +11,14 @@ import UIKit
 
 class MenuView : UIView{
     
-    let signOutButton = UIButton()
     let flagsButton = UIButton()
     let backButton = UIButton()
     let flagScrollView = UIScrollView()
-    //let flagTableView = UITableView()
     weak var gameScene: GameScene!
-    var flagNames = [String]()
     
     override init(frame: CGRect) {
         super.init(frame: frame)
         
-        addSubview(signOutButton)
-        formatButton(signOutButton)
-        signOutButton.addTarget(self, action:#selector(buttonPressed), for: .touchUpInside)
-        signOutButton.setTitle("Sign Out", for: .normal)
-        signOutButton.translatesAutoresizingMaskIntoConstraints = false
-        signOutButton.centerXAnchor.constraint(equalTo: self.centerXAnchor).isActive = true
-        signOutButton.bottomAnchor.constraint(equalTo: self.safeBottomAnchor, constant: -30).isActive = true
-        signOutButton.widthAnchor.constraint(equalToConstant: 80).isActive = true
-        signOutButton.heightAnchor.constraint(equalToConstant: 30).isActive = true
         
         addSubview(flagsButton)
         formatButton(flagsButton)
@@ -69,8 +57,6 @@ class MenuView : UIView{
     {
         self.init(frame: frame)
         self.gameScene = gamescene
-        self.flagNames = Array(gamescene.flagsDict.keys)
-        print(gamescene.flagsDict)
         
     }
     
@@ -89,88 +75,54 @@ class MenuView : UIView{
         button.layer.borderColor = UIColor.white.cgColor
     }
     
-    @objc func buttonPressed(_ button: UIButton)
-    {
-        if button == signOutButton
-        {
-            gameScene.prepareSignOut()
-        }
-        else if button == backButton
-        {
-            if flagScrollView.isHidden == false
-            {
-                setView(view: flagScrollView, hide: true)
-                setView(view: flagsButton, hide: false)
-                setView(view: signOutButton, hide: false)
-            }
-            else
-            {
+    @objc private func buttonPressed(_ button: UIButton) {
+        if button == backButton {
+            if flagScrollView.isHidden {
                 gameScene.hideMenu()
-                
+            } else {
+                flagScrollView.isHidden = true
+                flagsButton.isHidden = false
             }
+            return
         }
-        else if button == flagsButton
-        {
-            for view in flagScrollView.subviews
-            {
-                view.removeFromSuperview()
-            }
-            flagNames = Array(gameScene.flagsDict.keys)
-            
-            flagNames.sort(by: {
-                let timestamp0 = (gameScene.flagsDict[$0] as! [String: Any])["timestamp"] as? Int ?? 0
-                let timestamp1 = (gameScene.flagsDict[$1] as! [String: Any])["timestamp"] as? Int ?? 0
-                return timestamp0 < timestamp1
-            })
-            
-            let verticalSpacing : CGFloat = 120
-            setView(view: flagsButton, hide: true)
-            setView(view: signOutButton, hide: true)
-            
-            let imageWidth : CGFloat = 190
-            let imageHeight : CGFloat = 100
-            let scrollViewContentSizeWidth : CGFloat = 300
-            
-            flagScrollView.contentSize = CGSize(width: Int(scrollViewContentSizeWidth), height: gameScene.flagsDict.keys.count * Int(verticalSpacing))
-            
-            
-            for i in 0 ..< flagNames.count
-            {
-                let flagName = flagNames[i]
-                let flagDict = gameScene.flagsDict[flagName] as! [String: Any]
-                let flagNumber = flagDict["number"] as? Int ?? 0
-                print("adding flag \(flagNames[i])")
-                
-                let image = UIImage(named: flagName) != nil ? UIImage(named: flagName) : UIImage(named: "FlagNotFound")
-                
-                let imageView = UIImageView(frame: CGRect(x: 0.0, y: CGFloat(i) * verticalSpacing, width: imageWidth, height: imageHeight))
-                imageView.image = image
-                flagScrollView.addSubview(imageView)
-                
-                if flagNumber <= 3 {
-                    let flagNumberDict = [1: "border", 2: "silver border", 3: "bronze border"]
-                    
-                    if let borderImage = UIImage(named: flagNumberDict[flagNumber] ?? "") {
-                        let imageView = UIImageView(frame: CGRect(x: 0.0, y: CGFloat(i) * verticalSpacing, width: imageWidth, height: imageHeight))
-                        imageView.image = borderImage
-                        flagScrollView.addSubview(imageView)
-                    }
-                }
 
-                let flagLabel = UILabel(frame: CGRect(x: imageWidth + 5, y: CGFloat(i) * verticalSpacing, width: scrollViewContentSizeWidth - (imageWidth + 10), height: 100.0))
-                flagLabel.font = UIFont(name: "Courier", size: 16)
-                flagLabel.numberOfLines = 5
-                flagLabel.text = flagName.replacingOccurrences(of: ",", with: ".")
-                if flagNumber > 0
-                {
-                    flagLabel.text!.append(" #\(flagNumber)")
-                }
-                
-                flagLabel.textColor = .white
-                flagScrollView.addSubview(flagLabel)
-            }
-            setView(view: flagScrollView, hide: false)
+        for subview in flagScrollView.subviews {
+            subview.removeFromSuperview()
+        }
+
+        let flags = gameScene.flags.sorted {
+            if $0.value == $1.value { return $0.key < $1.key }
+            return $0.value < $1.value
+        }
+        flagsButton.isHidden = true
+        flagScrollView.isHidden = false
+        flagScrollView.setContentOffset(.zero, animated: false)
+
+        let spacing: CGFloat = 120
+        flagScrollView.contentSize = CGSize(width: 300, height: spacing * CGFloat(max(1, flags.count)))
+
+        if flags.isEmpty {
+            let message = UILabel(frame: CGRect(x: 5, y: 0, width: 290, height: 60))
+            message.text = "Land on a destination to collect its flag."
+            message.numberOfLines = 2
+            message.textColor = .white
+            message.font = UIFont(name: "Courier", size: 16)
+            flagScrollView.addSubview(message)
+        }
+
+        for (index, flag) in flags.enumerated() {
+            let name = flag.key
+            let top = CGFloat(index) * spacing
+            let imageView = UIImageView(frame: CGRect(x: 0, y: top, width: 190, height: 100))
+            imageView.image = UIImage(named: "\(name) Flag (v0,3 edition)") ?? UIImage(named: "FlagNotFound")
+            flagScrollView.addSubview(imageView)
+
+            let label = UILabel(frame: CGRect(x: 195, y: top, width: 100, height: 100))
+            label.font = UIFont(name: "Courier", size: 16)
+            label.numberOfLines = 5
+            label.text = name
+            label.textColor = .white
+            flagScrollView.addSubview(label)
         }
     }
-
 }

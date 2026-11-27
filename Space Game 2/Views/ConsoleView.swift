@@ -15,7 +15,7 @@ class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource{
     let timeToDestLabel = UILabel()
     let timeToSpeedBoostLabel = UILabel()
     let notificationLabel = UILabel()
-    var notificationTimer : Timer!
+    private var notificationTimer: Timer?
     weak var gameScene: GameScene!
     let pickerView = UIPickerView()
     var planetArray = [Planet]()
@@ -59,7 +59,6 @@ class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource{
         pickerView.isHidden = true
         pickerView.delegate = self
         pickerView.dataSource = self
-        pickerView.showsSelectionIndicator = true
         
         addSubview(pickerView)
         pickerView.frame.size.width = self.frame.width
@@ -91,7 +90,8 @@ class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource{
     func setNotification(_ text: String)
     {
         notificationLabel.text = text
-        Timer.scheduledTimer(timeInterval: 10.0, target: self, selector: #selector(resetNotification), userInfo: nil, repeats: false)
+        notificationTimer?.invalidate()
+        notificationTimer = Timer.scheduledTimer(timeInterval: 10.0, target: self, selector: #selector(resetNotification), userInfo: nil, repeats: false)
     }
     
     public override func draw(_ frame: CGRect) {
@@ -121,11 +121,15 @@ class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource{
         setView(view: infoLabel, hide: false)
         
         planetArray = Array(gameScene.planetDict.values)
-        planetArray.sort(by: {$0.distance < $1.distance})
+        planetArray.sort {
+            if $0.distance == $1.distance { return $0.destination.name < $1.destination.name }
+            return $0.distance < $1.distance
+        }
         pickerView.reloadAllComponents()
         setView(view: pickerView, hide: false)
+        guard !planetArray.isEmpty else { return }
         pickerView.selectRow(0, inComponent: 0, animated: false)
-        selectPlanet(planetArray[0], row: 0)
+        refreshSelectedPlanet()
     }
     
     func prepareGo()
@@ -157,7 +161,7 @@ class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource{
     
     func pickerView(_ pickerView: UIPickerView, titleForRow row: Int, forComponent component: Int) -> String? {
         
-        return planetArray[row].name
+        return planetArray.indices.contains(row) ? planetArray[row].destination.name : nil
     }
     
     func pickerView(_ pickerView: UIPickerView, viewForRow row: Int, forComponent component: Int, reusing view: UIView?) -> UIView {
@@ -170,64 +174,42 @@ class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource{
         if row < planetArray.count
         {
             let planet = planetArray[row]
-            pickerLabel?.text = planet.name
-            pickerLabel?.textColor = planet.color.lighter()
+            pickerLabel?.text = planet.destination.name
+            pickerLabel?.textColor = UIColor(planet.destination.color).lighter()
         }
         
         return pickerLabel!
     }
     
-    func pickerView(_ pickerView: UIPickerView, didSelectRow row: Int, inComponent component: Int)
-    {
-        if row < planetArray.count
-        {
-            selectPlanet(planetArray[row], row: row)
-        }
+    func pickerView(_ pickerView: UIPickerView, didSelectRow row: Int, inComponent component: Int) {
+        refreshSelectedPlanet()
     }
-    
-    func selectPlanet(_ planet: Planet, row: Int)
-    {
-        setView(view: infoLabel, hide: true)
-        infoLabel.text = ""
-        infoLabel.text?.append("\nDistance: \(formatDistance(planet.distance))")
-        if let type = planet.type
-        {
-            infoLabel.text?.append("\nType: \(type)")
+
+    func refreshSelectedPlanet() {
+        let row = pickerView.selectedRow(inComponent: 0)
+        guard planetArray.indices.contains(row) else { return }
+
+        let planet = planetArray[row]
+        let name = planet.destination.name
+        planet.calculateDistance()
+
+        var details = [
+            "Distance: \(formatDistance(planet.distance))",
+            "Type: \(planet.destination.type)",
+            "Radius: \(formatDistance(planet.radius))"
+        ]
+        if gameScene.currentPlanet === planet {
+            details.append("You are here")
+        } else if gameScene.travelingTo === planet {
+            details.append("You are traveling here")
+        } else if gameScene.visited.contains(name) {
+            details.append("You have been here")
         }
-        
-        if let radius = planet.radius
-        {
-            infoLabel.text?.append("\nRadius: \(formatDistance(radius))")
-        }
-    
-        if gameScene.currentPlanet == planet
-        {
-            infoLabel.text?.append("\nYou are here")
-        }
-        else if gameScene.travelingTo == planet
-        {
-            infoLabel.text?.append("\nYou are traveling here")
-        }
-    
-        if gameScene.traveledToDict[planet.name!] == true && planet != gameScene.currentPlanet
-        {
-            infoLabel.text?.append("\nYou have been here")
-        }
-    
-        infoLabel.text?.append("\nVisited by \(planet.visitorCount)")
-    
-        if planet != gameScene.currentPlanet && planet != gameScene.travelingTo
-        {
-            gameScene.planetSelection = planet
-            setView(view: gameScene.goButton, hide: true)
-            gameScene.goButton.setTitle("\(gameScene.goToOrDestroy) \(planet.name!)", for: .normal)
-            setView(view: gameScene.goButton, hide: false)
-        }
-        else
-        {
-            setView(view: gameScene.goButton, hide: true)
-        }
-        setView(view: infoLabel, hide: false)
+        infoLabel.text = details.joined(separator: "\n")
+
+        let canTravel = gameScene.currentPlanet !== planet && gameScene.travelingTo !== planet
+        gameScene.planetSelection = canTravel ? planet : nil
+        gameScene.goButton.setTitle("Go to \(name)", for: .normal)
+        gameScene.goButton.isHidden = !canTravel
     }
 }
-
