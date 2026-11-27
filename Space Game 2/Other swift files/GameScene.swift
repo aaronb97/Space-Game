@@ -141,11 +141,10 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         switch button {
         case setACourseButton:
             refresh(at: Date(), updateStatus: true)
-            showPanel(.course)
             for planet in planetDict.values {
                 planet.calculateDistance()
             }
-            consoleView.preparePlanetList()
+            showPanel(.course)
         case goButton:
             guard let selected = planetSelection else { return }
             let now = Date()
@@ -171,18 +170,30 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     }
 
     private func showPanel(_ newPanel: Panel) {
+        guard let view else { return }
+        let showingCourse = newPanel == .course
+        let consoleLayoutChanged = (panel == .course) != showingCourse
         panel = newPanel
-        let showingCourse = panel == .course
-        consoleHeight.constant = showingCourse ? min(375, (view?.bounds.height ?? 600) * 0.54) : 225
-        consoleBottom.constant = showingCourse ? -125 : -25
-        if !showingCourse {
-            planetSelection = nil
-            consoleView.prepareGo()
-        }
+
         goButton.isHidden = true
         cancelButton.isHidden = !showingCourse
         menuView.isHidden = panel != .menu
         updateControlsForZoom()
+
+        if showingCourse {
+            consoleView.preparePlanetList()
+        } else {
+            planetSelection = nil
+            consoleView.prepareGo()
+        }
+
+        guard consoleLayoutChanged else { return }
+        view.layoutIfNeeded()
+        consoleHeight.constant = showingCourse ? min(375, view.bounds.height * 0.54) : 225
+        consoleBottom.constant = showingCourse ? -125 : -25
+        UIView.animate(withDuration: 0.5, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+            view.layoutIfNeeded()
+        }
     }
 
     func hideMenu() {
