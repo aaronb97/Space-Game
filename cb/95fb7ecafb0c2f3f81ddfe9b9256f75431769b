@@ -1,0 +1,20 @@
+README.md
+  h_58c8c93248027d 3,16
+"Space Game 2/Other swift files/GameProgress.swift"
+  h_58c8c93248027d 41,69,93
+"Space Game 2/Other swift files/GameScene.swift"
+  h_58c8c93248027d 6,38,84-88,113-116,129,146,178,196,198-200,204-207,215,242-243,256-258,322,341,343-344
+"Space Game 2/Other swift files/MapCamera.swift"
+  h_58c8c93248027d 6,12-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cb95fb7ecafb0c2f3f81ddfe9b9256f75431769b",
+  "prompts": {},
+  "humans": {
+    "h_58c8c93248027d": {
+      "author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
