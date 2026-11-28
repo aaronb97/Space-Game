@@ -35,17 +35,19 @@ struct Flight: Codable {
 enum ShipUpgrade: String, CaseIterable, Codable {
     case cargo, radar, engine
 
-    var maxLevel: Int {
+    private var prices: [Int] {
         switch self {
-        case .cargo: return 5
-        case .radar: return 6
-        case .engine: return 10
+        case .cargo: return [10, 25, 40, 65, 100]
+        case .radar: return [10, 25, 40, 65, 100, 145]
+        case .engine: return [10, 20, 35, 50, 70, 95, 120, 150, 185, 225]
         }
     }
 
+    var maxLevel: Int { prices.count }
+
     func price(at level: Int) -> Int? {
-        let prices = [10, 20, 35, 50, 70, 95, 120, 150, 185, 225]
-        return (0..<maxLevel).contains(level) ? prices[level] : nil
+        let prices = self.prices
+        return prices.indices.contains(level) ? prices[level] : nil
     }
 }
 
@@ -72,22 +74,27 @@ struct DailyCargoOffer: Codable {
     let day: Int
     private(set) var id = UUID()
     private(set) var destination: String
-    private(set) var rerollsUsed = 0
+    private(set) var payout: Int
+    private var rerollsUsed = 0
     private(set) var claimed = false
     private var offeredTypes: Set<String>
     private var firstRejectedUnplaceable = false
     private var fitAwareFinalDraw: Bool?
 
-    init(day: Int, destination: String) {
+    var rerollsRemaining: Int { 2 - rerollsUsed }
+
+    init(day: Int, destination: String, payout: Int) {
         self.day = day
         self.destination = destination
+        self.payout = payout
         offeredTypes = [destination]
     }
 
     mutating func reroll<R: RandomNumberGenerator>(candidates: [BrickDefinition], bay: CargoBay,
+                                                   payoutFor: (BrickDefinition) -> Int,
                                                    random: inout R) -> Bool {
-        guard !claimed, rerollsUsed < 2, let current = BrickCatalog.byDestination[destination] else { return false }
-        if rerollsUsed == 1, fitAwareFinalDraw == nil {
+        guard !claimed, rerollsRemaining > 0, let current = BrickCatalog.byDestination[destination] else { return false }
+        if rerollsRemaining == 1, fitAwareFinalDraw == nil {
             fitAwareFinalDraw = firstRejectedUnplaceable && !bay.canFit(current) && Bool.random(using: &random)
         }
         let alternatives = candidates.filter { $0.destination != destination }
@@ -96,6 +103,7 @@ struct DailyCargoOffer: Codable {
         guard let next = (unseen.isEmpty ? pool : unseen).randomElement(using: &random) else { return false }
         if rerollsUsed == 0 { firstRejectedUnplaceable = !bay.canFit(current) }
         destination = next.destination
+        payout = payoutFor(next)
         id = UUID()
         offeredTypes.insert(destination)
         rerollsUsed += 1
@@ -106,7 +114,7 @@ struct DailyCargoOffer: Codable {
 }
 
 struct GameProgress: Codable {
-    private static let saveKey = "spaceGame.brickDelivery.v1"
+    private static let saveKey = "spaceGame.brickDelivery.v2"
 
     private(set) var dockedAt = OrbitCatalog.startingDestination
     private(set) var dockDirection = SpacePoint(0, 1, 0)
@@ -236,24 +244,26 @@ struct GameProgress: Codable {
         guard canCollect(at: date), offer(on: day) == nil else { return false }
         observeCargoDay(day)
         guard let brick = eligibleBricks(in: reachable).randomElement(using: &random) else { return false }
-        dailyOffer = DailyCargoOffer(day: day, destination: brick.destination)
+        dailyOffer = DailyCargoOffer(day: day, destination: brick.destination, payout: quotedPayout(for: brick))
         return true
     }
 
     @discardableResult
     mutating func rerollOffer<R: RandomNumberGenerator>(id: UUID, at date: Date, reachable: Set<String>,
                                                         random: inout R) -> Bool {
-        guard canCollect(at: date), offer(on: OrbitCatalog.day(containing: date))?.id == id else { return false }
-        let candidates = eligibleBricks(in: reachable)
-        let currentBay = bay
-        return dailyOffer?.reroll(candidates: candidates, bay: currentBay, random: &random) == true
+        guard canCollect(at: date), var offer = offer(on: OrbitCatalog.day(containing: date)),
+              offer.id == id else { return false }
+        let replaced = offer.reroll(candidates: eligibleBricks(in: reachable), bay: bay,
+                                    payoutFor: quotedPayout(for:), random: &random)
+        dailyOffer = offer
+        return replaced
     }
 
     mutating func loadBrick(offerID: UUID, rotation: Int, anchor: CargoCell, at date: Date) -> Bool {
         guard canCollect(at: date), let offer = offer(on: OrbitCatalog.day(containing: date)),
               offer.id == offerID, let definition = BrickCatalog.byDestination[offer.destination],
               bay.permits(definition, rotation: rotation, at: anchor) else { return false }
-        cargo.append(CargoBrick(destination: offer.destination, anchor: anchor, rotation: rotation))
+        cargo.append(CargoBrick(destination: offer.destination, payout: offer.payout, anchor: anchor, rotation: rotation))
         dailyOffer?.markClaimed()
         return true
     }
@@ -274,18 +284,24 @@ struct GameProgress: Codable {
         return true
     }
 
-    func reward(for brick: BrickDefinition) -> Int {
-        brick.reward(after: deliveries[brick.destination, default: 0])
+    private func quotedPayout(for brick: BrickDefinition) -> Int {
+        let heldPayouts = Set(cargo.lazy.filter { $0.destination == brick.destination }.map(\.payout))
+        var tier = deliveries[brick.destination, default: 0]
+        var payout = brick.reward(after: tier)
+        while payout > brick.minimumReward && heldPayouts.contains(payout) {
+            tier += 1
+            payout = brick.reward(after: tier)
+        }
+        return payout
     }
 
     mutating func deliverBrick(id: UUID) -> Int? {
         guard flight == nil,
               let index = cargo.firstIndex(where: { $0.id == id && $0.destination == dockedAt }) else { return nil }
         let brick = cargo.remove(at: index)
-        let payout = reward(for: brick.definition)
-        balance += payout
+        balance += brick.payout
         deliveries[brick.destination, default: 0] += 1
-        return payout
+        return brick.payout
     }
 
     mutating func purchase(_ upgrade: ShipUpgrade, expectedLevel: Int) -> Bool {

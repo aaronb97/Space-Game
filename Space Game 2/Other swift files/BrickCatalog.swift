@@ -45,10 +45,10 @@ struct BrickDefinition {
         }
     }
 
+    var minimumReward: Int { (baseReward + 1) / 2 }
+
     func reward(after deliveries: Int) -> Int {
-        let minimum = (baseReward + 1) / 2
-        if deliveries == 0 { return baseReward + minimum }
-        return max(minimum, Int(Double(baseReward) * pow(0.85, Double(deliveries))))
+        max(minimumReward, Int(Double(baseReward) * pow(0.85, Double(deliveries))))
     }
 }
 

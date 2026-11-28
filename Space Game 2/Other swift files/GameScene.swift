@@ -768,18 +768,12 @@ extension GameScene {
         for upgrade in ShipUpgrade.allCases {
             let level = progress.level(upgrade)
             let title: String
-            let details: String
             switch upgrade {
-            case .cargo:
-                title = "Cargo bay"
-                details = "Carry more bricks"
-            case .radar:
-                title = "Radar"
-                details = "Discover planets farther away"
-            case .engine:
-                title = "Engine"
-                details = "Increase your ship’s base speed"
+            case .cargo: title = "Cargo bay"
+            case .radar: title = "Radar"
+            case .engine: title = "Engine"
             }
+            let details = upgradeDescription(for: upgrade, at: level)
             upgrades.addUpgradeTrack(title, details: details, upgrade: upgrade, level: level,
                                      balance: progress.balance) { [weak self] in
                 guard let self, self.progress.purchase(upgrade, expectedLevel: level) else { return }
@@ -787,6 +781,29 @@ extension GameScene {
                 self.refresh(at: self.gameDate, updateStatus: true)
                 self.updateUpgrades()
             }
+        }
+    }
+
+    private func upgradeDescription(for upgrade: ShipUpgrade, at level: Int) -> String {
+        guard level < upgrade.maxLevel else { return "Fully upgraded" }
+        let nextLevel = level + 1
+        switch upgrade {
+        case .cargo:
+            let currentBay = CargoBay(level: level)
+            let nextBay = CargoBay(level: nextLevel)
+            let current = currentBay.width * currentBay.height
+            let next = nextBay.width * nextBay.height
+            return "Next upgrade: increase storage units from \(current) to \(next)"
+        case .radar:
+            func range(at level: Int) -> String {
+                let kilometers = Radar.ranges[level]
+                return kilometers < AU ? formatDistance(kilometers) : "\((kilometers / AU).formatted()) AU"
+            }
+            return "Next upgrade: increase base radar range from \(range(at: level)) to \(range(at: nextLevel))"
+        case .engine:
+            let current = formatSpeed(GameProgress.engineSpeed(level: level))
+            let next = formatSpeed(GameProgress.engineSpeed(level: nextLevel))
+            return "Next upgrade: increase base speed from \(current) to \(next)"
         }
     }
 }

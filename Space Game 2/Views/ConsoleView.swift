@@ -12,7 +12,7 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
     private let picker = UIPickerView()
     private let infoLabel = UILabel()
     private let courseContent = UIView()
-    private var rows: [Planet?] = []
+    private var rows: [Planet] = []
     private var notificationTimer: Timer?
     private weak var gameScene: GameScene?
 
@@ -128,29 +128,36 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
         guard let gameScene else { return }
         let row = picker.selectedRow(inComponent: 0)
         let previous = preserveSelection && rows.indices.contains(row) ? rows[row] : nil
-        let reachable = gameScene.planetDict.values.filter {
-            $0.destination.isLandable && gameScene.reachableBodies.contains($0.destination.name)
-        }.map { ($0, gameScene.distance(to: $0)) }
-        .sorted { ($0.1, $0.0.destination.name) < ($1.1, $1.0.destination.name) }
-        rows = reachable.map { Optional($0.0) } + Array(repeating: nil, count: OrbitCatalog.landableDestinations.count - reachable.count)
+        rows = gameScene.planetDict.values.filter { $0.destination.isLandable }
+            .map { ($0, gameScene.distance(to: $0)) }
+            .sorted { ($0.1, $0.0.destination.name) < ($1.1, $1.0.destination.name) }
+            .map(\.0)
         picker.reloadAllComponents()
         let newRow = previous.flatMap { planet in rows.firstIndex { $0 === planet } } ?? 0
-        picker.selectRow(newRow, inComponent: 0, animated: false)
+        if !rows.isEmpty { picker.selectRow(newRow, inComponent: 0, animated: false) }
         refreshSelectedPlanet()
     }
 
     func refreshSelectedPlanet() {
         guard let gameScene else { return }
         let row = picker.selectedRow(inComponent: 0)
-        guard rows.indices.contains(row), let planet = rows[row] else {
-            infoLabel.text = "Outside radar range"
+        guard rows.indices.contains(row) else {
+            infoLabel.text = nil
             gameScene.planetSelection = nil
             gameScene.goButton.isHidden = true
             return
         }
+        let planet = rows[row]
         let name = planet.destination.name
         let distance = gameScene.distance(to: planet)
-        var details = ["Distance: \(formatDistance(distance))", "\(planet.destination.type) · \(formatDistance(planet.radius)) radius"]
+        let distanceText = "Distance: \(formatDistance(distance))"
+        guard gameScene.reachableBodies.contains(name) else {
+            infoLabel.text = "\(distanceText)\nOutside radar range"
+            gameScene.planetSelection = nil
+            gameScene.goButton.isHidden = true
+            return
+        }
+        var details = [distanceText, planet.destination.type]
         let canTravel = gameScene.currentPlanet !== planet && gameScene.travelingTo !== planet
         if gameScene.currentPlanet === planet {
             details.append("You are here")
@@ -175,9 +182,12 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
         label.font = .monospacedSystemFont(ofSize: 20, weight: .regular)
         label.textAlignment = .center
         let planet = rows[row]
-        label.text = planet?.destination.name ?? "???"
-        label.accessibilityLabel = planet?.destination.name ?? "Unknown destination"
-        label.textColor = planet.map { UIColor($0.destination.color).lighter() } ?? .lightGray
+        let name = planet.destination.name
+        let isKnown = gameScene?.reachableBodies.contains(name) == true
+        let color = UIColor(planet.destination.color)
+        label.text = isKnown ? name : "???"
+        label.accessibilityLabel = isKnown ? name : "Unknown destination"
+        label.textColor = color.lighter() ?? color
         return label
     }
 

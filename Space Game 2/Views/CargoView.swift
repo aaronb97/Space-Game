@@ -34,14 +34,13 @@ class ScrollPanelView: UIScrollView {
         stack.addArrangedSubview(label)
     }
 
-    func addAction(_ title: String, enabled: Bool = true, handler: @escaping () -> Void) {
+    func addAction(_ title: String, handler: @escaping () -> Void) {
         var config = UIButton.Configuration.tinted()
         config.title = title
         config.baseForegroundColor = .systemTeal
         config.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10)
         let button = UIButton(configuration: config)
         button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        button.isEnabled = enabled
         button.addAction(UIAction { _ in handler() }, for: .touchUpInside)
         stack.addArrangedSubview(button)
     }
@@ -168,11 +167,10 @@ final class CargoView: ScrollPanelView {
             if let offer = scene.currentCargoOffer, offer.id == id,
                let definition = BrickCatalog.byDestination[offer.destination] {
                 placement = (definition, rotation, bay)
-                addBrickHeader(definition, scene: scene)
-                addAction("Reroll (\(2 - offer.rerollsUsed) left)", enabled: offer.rerollsUsed < 2) { [weak scene] in
+                let reroll = rerollButton(remaining: offer.rerollsRemaining) { [weak scene] in
                     scene?.rerollCargo(id)
                 }
-                addAction("View stored cargo") { [weak scene] in scene?.editCargo(.inventory) }
+                addBrickHeader(definition, payout: offer.payout, scene: scene, trailing: [reroll])
             }
 
         case .move(let id, let rotation):
@@ -186,10 +184,9 @@ final class CargoView: ScrollPanelView {
                 let close = iconButton("xmark", label: "Deselect brick") { [weak scene] in
                     scene?.editCargo(.inventory)
                 }
-                addBrickHeader(brick.definition, scene: scene, trailing: [trash, close])
-                if progress.flight == nil && progress.dockedAt == brick.destination {
-                    addAction("Deliver for \(progress.reward(for: brick.definition))") { [weak scene] in scene?.deliver(id) }
-                }
+                let canDeliver = progress.flight == nil && progress.dockedAt == brick.destination
+                addBrickHeader(brick.definition, payout: brick.payout, scene: scene,
+                               trailing: [trash, close], deliverID: canDeliver ? id : nil)
             }
         }
 
@@ -277,16 +274,42 @@ final class CargoView: ScrollPanelView {
         }
         scroll.contentOffset.x = horizontalOffset
         gridScroll = scroll
+        if case .offer = selection, placement != nil {
+            addAction("View stored cargo") { [weak scene] in scene?.editCargo(.inventory) }
+        }
     }
 
-    private func addBrickHeader(_ definition: BrickDefinition, scene: GameScene, trailing: [UIView] = []) {
+    private func addBrickHeader(_ definition: BrickDefinition, payout: Int, scene: GameScene,
+                                trailing: [UIView], deliverID: UUID? = nil) {
         let name = UILabel()
         name.text = definition.name
         name.font = .boldSystemFont(ofSize: 19)
         name.textColor = UIColor(definition.color)
         name.numberOfLines = 0
 
-        var controls: [UIView] = [name]
+        let details = UIStackView(arrangedSubviews: [name])
+        details.axis = .vertical
+        details.spacing = 2
+        let payoutText = "Deliver for \(payout.formatted())"
+        if let deliverID {
+            let deliver = UIButton(type: .system)
+            deliver.setTitle(payoutText, for: .normal)
+            deliver.setTitleColor(.systemTeal, for: .normal)
+            deliver.titleLabel?.font = .systemFont(ofSize: 15, weight: .semibold)
+            deliver.contentHorizontalAlignment = .leading
+            deliver.contentVerticalAlignment = .top
+            deliver.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            deliver.addAction(UIAction { [weak scene] _ in scene?.deliver(deliverID) }, for: .touchUpInside)
+            details.addArrangedSubview(deliver)
+        } else {
+            let quote = UILabel()
+            quote.text = payoutText
+            quote.textColor = .white
+            quote.font = .systemFont(ofSize: 15)
+            details.addArrangedSubview(quote)
+        }
+
+        var controls: [UIView] = [details]
         let rotations = definition.rotations.count
         if rotations > 1 {
             controls.append(iconButton("rotate.right", label: "Rotate brick") { [weak scene] in
@@ -294,8 +317,33 @@ final class CargoView: ScrollPanelView {
             })
         }
         let header = UIStackView(arrangedSubviews: controls + trailing)
-        header.alignment = .center
+        header.alignment = .top
         stack.addArrangedSubview(header)
+    }
+
+    private func rerollButton(remaining: Int, action: @escaping () -> Void) -> UIButton {
+        let button = iconButton("dice", label: "Reroll brick", action: action)
+        button.isEnabled = remaining > 0
+        button.accessibilityValue = "\(remaining) remaining"
+
+        let badge = UILabel()
+        badge.text = String(remaining)
+        badge.textAlignment = .center
+        badge.font = .monospacedDigitSystemFont(ofSize: 10, weight: .bold)
+        badge.backgroundColor = remaining > 0 ? .systemTeal : .darkGray
+        badge.textColor = remaining > 0 ? .black : .white
+        badge.layer.cornerRadius = 8
+        badge.clipsToBounds = true
+        badge.isAccessibilityElement = false
+        badge.translatesAutoresizingMaskIntoConstraints = false
+        button.addSubview(badge)
+        NSLayoutConstraint.activate([
+            badge.widthAnchor.constraint(equalToConstant: 16),
+            badge.heightAnchor.constraint(equalToConstant: 16),
+            badge.topAnchor.constraint(equalTo: button.topAnchor, constant: 2),
+            badge.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: -2)
+        ])
+        return button
     }
 
     private func iconButton(_ symbol: String, label: String, tint: UIColor = .white,

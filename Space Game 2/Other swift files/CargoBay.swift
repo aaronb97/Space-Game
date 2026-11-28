@@ -35,6 +35,7 @@ struct CargoShape {
 struct CargoBrick: Codable {
     var id = UUID()
     let destination: String
+    let payout: Int
     var anchor: CargoCell
     var rotation: Int
 
