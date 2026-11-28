@@ -23,12 +23,12 @@ struct Flight: Codable {
         return origin + (currentCenter - departureCenter)
     }
 
-    mutating func boost(at date: Date) {
+    mutating func boost(at date: Date, multiplier: Double) {
         progressAtStart = fraction(at: date)
         let remaining = arrivesAt.timeIntervalSince(date)
         startedAt = date
-        arrivesAt = date.addingTimeInterval(remaining / 2)
-        speed *= 2
+        arrivesAt = date.addingTimeInterval(remaining / multiplier)
+        speed *= multiplier
     }
 }
 
@@ -38,7 +38,7 @@ enum ShipUpgrade: String, CaseIterable, Codable {
     private var prices: [Int] {
         switch self {
         case .cargo: return [10, 25, 40, 65, 100]
-        case .radar: return [10, 25, 40, 65, 100, 145]
+        case .radar: return [10, 25, 40, 65, 100, 145, 200, 265]
         case .engine: return [10, 20, 35, 50, 70, 95, 120, 150, 185, 225]
         case .rerolls: return [15, 30, 50]
         }
@@ -53,7 +53,7 @@ enum ShipUpgrade: String, CaseIterable, Codable {
 }
 
 enum Radar {
-    static let ranges = [500_000, 1.3 * AU, 2.3 * AU, 5.8 * AU, 10.5 * AU, 20.5 * AU, 40 * AU]
+    static let ranges = [500_000, 1.3 * AU, 2.3 * AU, 5.8 * AU, 10.5 * AU, 20.5 * AU, 40 * AU, 60 * AU, 110 * AU]
 
     static func reachable(level: Int, from point: SpacePoint, system: String,
                           centers: [String: SpacePoint]) -> Set<String> {
@@ -108,7 +108,7 @@ struct DailyCargoOffer: Codable {
         let alternatives = candidates.filter { $0.destination != destination }
         let pool = isFinal && fitAwareFinalDraw == true ? alternatives.filter { bay.canFit($0) } : alternatives
         let unseen = pool.filter { !offeredTypes.contains($0.destination) }
-        guard let next = (unseen.isEmpty ? pool : unseen).randomElement(using: &random) else { return false }
+        guard let next = BrickCatalog.draw(from: unseen.isEmpty ? pool : unseen, random: &random) else { return false }
         rejectedOffersWereUnplaceable = (rejectedOffersWereUnplaceable ?? true) && currentIsUnplaceable
         replace(with: next.destination, payout: payoutFor(next))
         rerollsUsed += 1
@@ -127,6 +127,10 @@ struct DailyCargoOffer: Codable {
 }
 
 struct GameProgress: Codable {
+    enum CargoLoadResult {
+        case loaded, exploded(destroyedCount: Int)
+    }
+
     private static let saveKey = "spaceGame.brickDelivery.v2"
 
     private(set) var dockedAt = OrbitCatalog.startingDestination
@@ -173,6 +177,7 @@ struct GameProgress: Codable {
     static func engineSpeed(level: Int) -> Double { 50_000 * pow(1.5, Double(level)) }
     var departureSpeed: Double { Self.engineSpeed(level: level(.engine)) }
     var bay: CargoBay { CargoBay(level: level(.cargo), bricks: cargo) }
+    var isCargoLoadingBlocked: Bool { cargo.contains { $0.definition.rule == .blocksLoading } }
 
     @discardableResult
     mutating func setCourse(to destination: String, from position: SpacePoint, centers: [String: SpacePoint],
@@ -215,11 +220,13 @@ struct GameProgress: Codable {
         return calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: date)) ?? date
     }
 
-    mutating func claimBoost(at date: Date) -> Bool {
-        guard canBoost(at: date) else { return false }
-        flight?.boost(at: date)
+    mutating func claimBoost(at date: Date) -> Double? {
+        guard canBoost(at: date) else { return nil }
+        let sednaCount = cargo.lazy.filter { $0.definition.rule == .reducesBoost }.count
+        let bonus = pow(0.5, Double(sednaCount))
+        flight?.boost(at: date, multiplier: 1 + bonus)
         markBoostDay(OrbitCatalog.day(containing: date))
-        return true
+        return bonus
     }
 
     private mutating func markBoostDay(_ day: Int) {
@@ -234,7 +241,7 @@ struct GameProgress: Codable {
     func canCollect(at date: Date) -> Bool {
         let day = OrbitCatalog.day(containing: date)
         guard let flight, flight.startedAt <= date, date < flight.arrivesAt,
-              day >= (latestCargoDay ?? day) else { return false }
+              day >= (latestCargoDay ?? day), !isCargoLoadingBlocked else { return false }
         return offer(on: day)?.claimed != true
     }
 
@@ -281,7 +288,8 @@ struct GameProgress: Codable {
             guard let body = OrbitCatalog.byName[name], let center = centers[name] else { return false }
             return body.surfaceDistance(from: position, center: center) > minimumDistance
         }
-        guard let brick = eligibleBricks(in: initialDestinations, at: date).randomElement(using: &random) else { return false }
+        let candidates = eligibleBricks(in: initialDestinations, at: date)
+        guard let brick = BrickCatalog.draw(from: candidates, random: &random) else { return false }
         let payout = quotedPayout(for: brick)
         if var replacement = previousOffer {
             replacement.replace(with: brick.destination, payout: payout)
@@ -303,16 +311,26 @@ struct GameProgress: Codable {
         return replaced
     }
 
-    mutating func loadBrick(offerID: UUID, rotation: Int, anchor: CargoCell, at date: Date) -> Bool {
+    mutating func loadBrick<R: RandomNumberGenerator>(offerID: UUID, rotation: Int, anchor: CargoCell,
+                                                     at date: Date, random: inout R) -> CargoLoadResult? {
         expireCargo(at: date)
         guard let offer = availableCargoOffer(at: date),
-              offer.id == offerID, let definition = BrickCatalog.byDestination[offer.destination],
-              bay.permits(definition, rotation: rotation, at: anchor) else { return false }
+              offer.id == offerID, let definition = BrickCatalog.byDestination[offer.destination] else { return nil }
+        let currentBay = bay
+        guard currentBay.permits(definition, rotation: rotation, at: anchor) else { return nil }
         let expiresAt = definition.shelfLife.map { date.addingTimeInterval($0) }
-        cargo.append(CargoBrick(destination: offer.destination, payout: offer.payout, expiresAt: expiresAt,
-                                anchor: anchor, rotation: rotation))
+        let brick = CargoBrick(destination: offer.destination, payout: offer.payout, expiresAt: expiresAt,
+                               anchor: anchor, rotation: rotation)
         dailyOffer?.markClaimed()
-        return true
+        if definition.rule == .explosive, Int.random(in: 0..<4, using: &random) == 0 {
+            let destroyed = Set(brick.occupiedCells.flatMap { cell in
+                CargoCell.edgeOffsets.compactMap { currentBay.occupancy[cell + $0]?.id }
+            })
+            cargo.removeAll { destroyed.contains($0.id) }
+            return .exploded(destroyedCount: destroyed.count)
+        }
+        cargo.append(brick)
+        return .loaded
     }
 
     mutating func moveBrick(id: UUID, rotation: Int, anchor: CargoCell, at date: Date) -> Bool {

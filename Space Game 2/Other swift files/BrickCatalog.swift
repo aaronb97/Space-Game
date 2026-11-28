@@ -3,6 +3,7 @@ import Foundation
 struct BrickDefinition {
     enum Rule {
         case none, fixed, floor, leftWall, noSameType, sameTypeOnly, lockedAfterPlacement, perishable
+        case explosive, rare, blocksLoading, reducesBoost
     }
 
     enum CollectionWindow {
@@ -38,6 +39,7 @@ struct BrickDefinition {
     var name: String { destination == "The Moon" ? "Moon Brick" : "\(destination) Brick" }
     var canMoveAfterPlacement: Bool { rule != .lockedAfterPlacement }
     var shelfLife: TimeInterval? { rule == .perishable ? 72 * 3_600 : nil }
+    var drawWeight: Int { rule == .rare ? 1 : 10 }
 
     init(_ destination: String, _ baseReward: Int, _ mask: [String], _ rule: Rule = .none,
          color: Int? = nil, collectionWindow: CollectionWindow? = nil) {
@@ -72,6 +74,10 @@ struct BrickDefinition {
         case .sameTypeOnly: return "Edges may touch only bricks of this type"
         case .lockedAfterPlacement: return "Cannot be moved once placed"
         case .perishable: return "Expires 72 hours after placement"
+        case .explosive: return "25% chance to explode on placement and destroy bricks touching an edge"
+        case .rare: return "One-tenth the usual offer weight"
+        case .blocksLoading: return "Blocks new brick placement while aboard"
+        case .reducesBoost: return "Each Sedna brick aboard halves the speed added by a boost"
         }
     }
 
@@ -119,6 +125,21 @@ enum BrickCatalog {
         BrickDefinition("Triton", 80, ["XXXXX", "XXXXX", "X....", "X...."], .floor, color: 0x7d9be5),
         BrickDefinition("Pluto", 90, ["..XXX", "..X..", "XXX.."], .lockedAfterPlacement),
         BrickDefinition("Charon", 90, ["X..", "XXX"], .perishable, color: 0xc0947c),
+        BrickDefinition("Haumea", 110, [".XX", "XX."], .explosive),
+        BrickDefinition("Makemake", 125, ["XXX", ".X.", "XXX"], .rare),
+        BrickDefinition("Eris", 145, ["XXX", "X.X", "XXX"], .blocksLoading),
+        BrickDefinition("Sedna", 160, ["XX", "X."], .reducesBoost, color: 0xc35c54),
     ]
     static let byDestination = Dictionary(uniqueKeysWithValues: bricks.map { ($0.destination, $0) })
+
+    static func draw<R: RandomNumberGenerator>(from candidates: [BrickDefinition], random: inout R) -> BrickDefinition? {
+        let totalWeight = candidates.reduce(0) { $0 + $1.drawWeight }
+        guard totalWeight > 0 else { return nil }
+        var ticket = Int.random(in: 0..<totalWeight, using: &random)
+        for brick in candidates {
+            if ticket < brick.drawWeight { return brick }
+            ticket -= brick.drawWeight
+        }
+        return nil
+    }
 }

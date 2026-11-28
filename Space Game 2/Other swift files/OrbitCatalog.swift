@@ -48,7 +48,9 @@ enum OrbitCatalog {
         let color: Int
 
         var system: String { orbit.parent ?? name }
-        var isLandable: Bool { type == "Moon" || type == "Rocky Planet" || type == "Dwarf Planet" }
+        var isLandable: Bool {
+            ["Moon", "Rocky Planet", "Dwarf Planet", "Dwarf Planet Candidate"].contains(type)
+        }
 
         func surfaceDistance(from point: SpacePoint, center: SpacePoint) -> Double {
             max(0, (center - point).length - radius)
@@ -303,7 +305,15 @@ enum OrbitCatalog {
         Destination("Pluto", 1188.3, "Dwarf Planet", 0xa0522d,
                     .minor(Elements(39.744330756, 0.249934799, 17.1108264, 271.1008258, 225.5196852, 110.3008575), period: 91518.9881)),
         Destination("Charon", 606, "Moon", 0xc0c0c0,
-                    .moon(parent: "Pluto", period: 6.38723, cosine: SpacePoint(-10938, -15311, -5473), sine: SpacePoint(-9370, 544, 17203)))
+                    .moon(parent: "Pluto", period: 6.38723, cosine: SpacePoint(-10938, -15311, -5473), sine: SpacePoint(-9370, 544, 17203))),
+        Destination("Haumea", 780, "Dwarf Planet", 0xcfa891,
+                    .minor(Elements(42.995956775, 0.198861667, 28.2125163, -139.3384492, 1.8126317, 122.1294875), period: 102976.9094)),
+        Destination("Makemake", 715, "Dwarf Planet", 0xd4a373,
+                    .minor(Elements(45.280224308, 0.165351954, 29.0013476, 181.6347868, 14.6579406, 79.4820296), period: 111291.3169)),
+        Destination("Eris", 1163, "Dwarf Planet", 0xd9dde5,
+                    .minor(Elements(68.061671934, 0.432614879, 43.8493834, 34.7799014, 187.3393314, 36.0329839), period: 205093.7127)),
+        Destination("Sedna", 500, "Dwarf Planet Candidate", 0x8b0000,
+                    .minor(Elements(510.414082081, 0.850406595, 11.9311842, 93.5862890, 95.2605734, 144.2116106), period: 4211942.1600))
     ]
 
     static let landableDestinations = destinations.filter(\.isLandable)

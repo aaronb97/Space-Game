@@ -163,7 +163,9 @@ final class CargoView: ScrollPanelView {
         var selectedID: UUID?
         switch selection {
         case .inventory:
-            if progress.canCollect(at: now) {
+            if progress.isCargoLoadingBlocked {
+                addText("Eris blocks new cargo. Deliver or discard it to collect again.", color: .systemYellow)
+            } else if progress.canCollect(at: now) {
                 addAction(currentOffer == nil ? "Collect Brick" : "Resume brick placement") { [weak scene] in
                     scene?.collectCargo()
                 }

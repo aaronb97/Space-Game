@@ -438,10 +438,11 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     func boostFlight() {
         let now = gameDate
         refresh(at: now, updateStatus: true)
-        guard progress.claimBoost(at: now) else { return }
+        guard let bonus = progress.claimBoost(at: now) else { return }
         progress.save()
         scheduleFlightNotifications()
-        consoleView.setNotification("Speed doubled")
+        let increase = bonus.formatted(.percent.precision(.significantDigits(1...3)))
+        consoleView.setNotification(bonus == 1 ? "Speed doubled" : "Speed increased by \(increase)")
         updateConsole(at: now)
     }
 
@@ -686,9 +687,9 @@ extension GameScene {
         }
     }
 
-    func editCargo(_ selection: CargoView.Selection) {
+    func editCargo(_ selection: CargoView.Selection, notice: String? = nil) {
         consoleView.cargoView.selection = selection
-        refreshCargo()
+        refreshCargo(notice: notice)
     }
 
     func rerollCargo(_ id: UUID) {
@@ -729,10 +730,19 @@ extension GameScene {
         case .inventory:
             selectStoredBrick(brick)
         case .offer(let id, let rotation):
-            guard progress.loadBrick(offerID: id, rotation: rotation, anchor: cell, at: now) else { return }
+            var random = SystemRandomNumberGenerator()
+            guard let result = progress.loadBrick(offerID: id, rotation: rotation, anchor: cell, at: now,
+                                                   random: &random) else { return }
             progress.save()
             updateCourseControls(at: now)
-            editCargo(.inventory)
+            switch result {
+            case .loaded:
+                editCargo(.inventory)
+            case .exploded(let destroyedCount):
+                let neighbors = destroyedCount == 1 ? "neighboring brick" : "neighboring bricks"
+                let damage = destroyedCount > 0 ? " It destroyed \(destroyedCount) \(neighbors)." : ""
+                editCargo(.inventory, notice: "Haumea exploded." + damage)
+            }
         case .stored(let id, let rotation):
             if let brick, brick != id {
                 selectStoredBrick(brick)
