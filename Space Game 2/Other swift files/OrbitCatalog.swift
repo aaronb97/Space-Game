@@ -50,6 +50,10 @@ enum OrbitCatalog {
         var system: String { orbit.parent ?? name }
         var isLandable: Bool { type == "Moon" || type == "Rocky Planet" || type == "Dwarf Planet" }
 
+        func surfaceDistance(from point: SpacePoint, center: SpacePoint) -> Double {
+            max(0, (center - point).length - radius)
+        }
+
         fileprivate let orbit: Orbit
 
         fileprivate init(_ name: String, _ radius: Double, _ type: String, _ color: Int, _ orbit: Orbit) {

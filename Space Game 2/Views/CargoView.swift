@@ -169,7 +169,8 @@ final class CargoView: ScrollPanelView {
             if let offer = scene.currentCargoOffer, offer.id == id,
                let definition = BrickCatalog.byDestination[offer.destination] {
                 placement = (definition, rotation, bay)
-                let reroll = rerollButton(remaining: offer.rerollsRemaining) { [weak scene] in
+                let remaining = offer.rerollsRemaining(allowance: progress.level(.rerolls))
+                let reroll = rerollButton(remaining: remaining) { [weak scene] in
                     scene?.rerollCargo(id)
                 }
                 addBrickHeader(definition, payout: offer.payout, scene: scene, trailing: [reroll])

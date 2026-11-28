@@ -425,7 +425,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
     func distance(to planet: Planet) -> Double {
         guard let center = centers[planet.destination.name] else { return 0 }
-        return max(0, (center - shipPosition).length - planet.radius)
+        return planet.destination.surfaceDistance(from: shipPosition, center: center)
     }
 
     func boostFlight() {
@@ -668,12 +668,15 @@ extension GameScene {
 
     private func openDailyCargo(at now: Date) {
         var random = SystemRandomNumberGenerator()
-        if progress.drawOffer(at: now, reachable: reachableBodies, random: &random) {
+        if progress.drawOffer(at: now, reachable: reachableBodies, from: shipPosition, centers: centers,
+                              random: &random) {
             progress.save()
         }
         consoleView.cargoView.selection = currentCargoOffer.map { .offer($0.id, 0) } ?? .inventory
         showPanel(.cargo)
-        if currentCargoOffer == nil { refreshCargo(notice: "No brick offers within radar range.") }
+        if currentCargoOffer == nil {
+            refreshCargo(notice: "No eligible brick offers. Initial offers must be more than 30 minutes away.")
+        }
     }
 
     func editCargo(_ selection: CargoView.Selection) {
@@ -685,7 +688,8 @@ extension GameScene {
         let now = gameDate
         refresh(at: now, updateStatus: true)
         guard case .offer(let displayed, _) = consoleView.cargoView.selection, displayed == id,
-              currentCargoOffer?.id == id else { return }
+              let offer = currentCargoOffer, offer.id == id,
+              offer.rerollsRemaining(allowance: progress.level(.rerolls)) > 0 else { return }
         var random = SystemRandomNumberGenerator()
         let replaced = progress.rerollOffer(id: id, at: now, reachable: reachableBodies, random: &random)
         // An unsuccessful final reroll may still have committed its 50/50 choice.
@@ -789,6 +793,7 @@ extension GameScene {
             case .cargo: title = "Cargo bay"
             case .radar: title = "Radar"
             case .engine: title = "Engine"
+            case .rerolls: title = "Rerolls"
             }
             let details = upgradeDescription(for: upgrade, at: level)
             upgrades.addUpgradeTrack(title, details: details, upgrade: upgrade, level: level,
@@ -821,6 +826,8 @@ extension GameScene {
             let current = formatSpeed(GameProgress.engineSpeed(level: level))
             let next = formatSpeed(GameProgress.engineSpeed(level: nextLevel))
             return "Next upgrade: increase base speed from \(current) to \(next)"
+        case .rerolls:
+            return "Next upgrade: increase rerolls per offer from \(level) to \(nextLevel)"
         }
     }
 }
