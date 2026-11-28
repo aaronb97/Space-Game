@@ -15,6 +15,12 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
     private var rows: [Planet] = []
     private var notificationTimer: Timer?
     private weak var gameScene: GameScene?
+    private lazy var cargoButton = iconButton("shippingbox", label: "Cargo") { [weak self] in
+        self?.gameScene?.openCargo()
+    }
+    private lazy var upgradesButton = iconButton("arrow.up.circle", label: "Upgrades") { [weak self] in
+        self?.gameScene?.openUpgrades()
+    }
 
     init(gameScene: GameScene) {
         self.gameScene = gameScene
@@ -24,9 +30,7 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
         layer.borderWidth = 1
         layer.borderColor = UIColor.white.withAlphaComponent(0.65).cgColor
 
-        let cargo = iconButton("shippingbox", label: "Cargo") { [weak gameScene] in gameScene?.openCargo() }
-        let upgrades = iconButton("arrow.up.circle", label: "Upgrades") { [weak gameScene] in gameScene?.openUpgrades() }
-        let header = UIStackView(arrangedSubviews: [cargo, upgrades])
+        let header = UIStackView(arrangedSubviews: [cargoButton, upgradesButton])
 #if DEBUG
         let developer = UIButton(type: .system)
         developer.setTitle("Dev", for: .normal)
@@ -113,6 +117,15 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
         courseContent.isHidden = panel != .course
         cargoView.isHidden = panel != .cargo
         upgradesView.isHidden = panel != .upgrades
+        let activeTint = UIColor(0x80caff)
+        for (button, isActive) in [(cargoButton, panel == .cargo), (upgradesButton, panel == .upgrades)] {
+            button.tintColor = isActive ? activeTint : .white
+            if isActive {
+                button.accessibilityTraits.insert(.selected)
+            } else {
+                button.accessibilityTraits.remove(.selected)
+            }
+        }
     }
 
     func setNotification(_ text: String?) {
@@ -197,7 +210,7 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
 
     private func iconButton(_ symbol: String, label: String, action: @escaping () -> Void) -> UIButton {
         let button = UIButton(type: .system)
-        button.setImage(UIImage(systemName: symbol), for: .normal)
+        button.setImage(UIImage(systemName: symbol)?.withRenderingMode(.alwaysTemplate), for: .normal)
         button.tintColor = .white
         button.accessibilityLabel = label
         button.widthAnchor.constraint(equalToConstant: 44).isActive = true

@@ -223,7 +223,10 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
             consoleHeight.constant = min(620, view.bounds.height * 0.77)
             consoleBottom.constant = -72
         }
-        guard previous != panel else { return }
+        guard previous == .flight, panel != .flight else {
+            view.layoutIfNeeded()
+            return
+        }
         UIView.animate(withDuration: 0.5, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
             view.layoutIfNeeded()
         }

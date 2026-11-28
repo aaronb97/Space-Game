@@ -222,23 +222,30 @@ final class CargoView: ScrollPanelView {
         let grid = UIView()
         grid.translatesAutoresizingMaskIntoConstraints = false
         scroll.addSubview(grid)
-        let gridArea = UIView()
-        gridArea.addSubview(scroll)
-        stack.addArrangedSubview(gridArea)
-        let compact = scroll.contentLayoutGuide.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor)
-        compact.priority = .defaultHigh
+
+        let list = makeCargoList(progress.cargo)
+        let cargoRow = UIStackView(arrangedSubviews: [scroll, list])
+        cargoRow.alignment = .top
+        cargoRow.spacing = 8
+        cargoRow.translatesAutoresizingMaskIntoConstraints = false
+        let cargoArea = UIView()
+        cargoArea.addSubview(cargoRow)
+        stack.addArrangedSubview(cargoArea)
+        let preferredGridWidth = scroll.widthAnchor.constraint(equalTo: grid.widthAnchor)
+        preferredGridWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            scroll.leadingAnchor.constraint(equalTo: gridArea.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: gridArea.trailingAnchor),
-            scroll.topAnchor.constraint(greaterThanOrEqualTo: gridArea.topAnchor),
-            scroll.bottomAnchor.constraint(lessThanOrEqualTo: gridArea.bottomAnchor),
-            scroll.centerYAnchor.constraint(equalTo: gridArea.centerYAnchor),
+            cargoRow.centerXAnchor.constraint(equalTo: cargoArea.centerXAnchor),
+            cargoRow.centerYAnchor.constraint(equalTo: cargoArea.centerYAnchor),
+            cargoRow.leadingAnchor.constraint(greaterThanOrEqualTo: cargoArea.leadingAnchor),
+            cargoRow.trailingAnchor.constraint(lessThanOrEqualTo: cargoArea.trailingAnchor),
+            cargoRow.topAnchor.constraint(greaterThanOrEqualTo: cargoArea.topAnchor),
+            cargoRow.bottomAnchor.constraint(lessThanOrEqualTo: cargoArea.bottomAnchor),
+            list.widthAnchor.constraint(equalToConstant: 110),
+            preferredGridWidth,
             grid.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
             grid.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
-            grid.leadingAnchor.constraint(greaterThanOrEqualTo: scroll.contentLayoutGuide.leadingAnchor),
-            grid.trailingAnchor.constraint(lessThanOrEqualTo: scroll.contentLayoutGuide.trailingAnchor),
-            grid.centerXAnchor.constraint(equalTo: scroll.contentLayoutGuide.centerXAnchor),
-            compact,
+            grid.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            grid.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
             grid.widthAnchor.constraint(equalToConstant: CGFloat(columns) * cellSize),
             scroll.heightAnchor.constraint(equalToConstant: CGFloat(rows) * cellSize),
             grid.heightAnchor.constraint(equalTo: scroll.heightAnchor)
@@ -282,9 +289,42 @@ final class CargoView: ScrollPanelView {
         }
         scroll.contentOffset.x = horizontalOffset
         gridScroll = scroll
-        if case .offer = selection, placement != nil {
+        if case .offer = selection, placement != nil, !progress.cargo.isEmpty {
             addAction("View stored cargo") { [weak scene] in scene?.editCargo(.inventory) }
         }
+    }
+
+    private func makeCargoList(_ cargo: [CargoBrick]) -> UIStackView {
+        let list = UIStackView()
+        list.axis = .vertical
+        list.spacing = 4
+        let title = UILabel()
+        title.text = "Cargo contents"
+        title.font = .systemFont(ofSize: 13, weight: .semibold)
+        title.textColor = .white
+        title.numberOfLines = 0
+        title.accessibilityTraits.insert(.header)
+        list.addArrangedSubview(title)
+
+        if cargo.isEmpty {
+            let empty = UILabel()
+            empty.text = "Empty"
+            empty.font = .systemFont(ofSize: 13)
+            empty.textColor = .lightGray
+            list.addArrangedSubview(empty)
+        }
+
+        let counts = Dictionary(grouping: cargo, by: \.destination).mapValues(\.count)
+        for definition in BrickCatalog.bricks.sorted(by: { $0.name < $1.name }) {
+            guard let count = counts[definition.destination] else { continue }
+            let row = UILabel()
+            row.text = "\(count)× \(definition.name)"
+            row.font = .systemFont(ofSize: 13)
+            row.textColor = UIColor(definition.color)
+            row.numberOfLines = 0
+            list.addArrangedSubview(row)
+        }
+        return list
     }
 
     private func addBrickHeader(_ definition: BrickDefinition, payout: Int, scene: GameScene,
