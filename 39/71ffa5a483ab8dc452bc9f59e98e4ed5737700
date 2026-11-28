@@ -1,0 +1,23 @@
+"Space Game 2/Other swift files/BrickCatalog.swift"
+  h_58c8c93248027d 8-30,36,43,48,80,92-93,96
+  h_58c8c93248027d 42,81
+"Space Game 2/Other swift files/GameProgress.swift"
+  h_58c8c93248027d 87-90,113-118,120-121,241-246,262,264-266,275-277,284-291,299-300,308
+"Space Game 2/Other swift files/GameScene.swift"
+  h_58c8c93248027d 31,398-407,409,685
+"Space Game 2/Other swift files/OrbitCatalog.swift"
+  h_58c8c93248027d 251-252
+"Space Game 2/Views/CargoView.swift"
+  h_58c8c93248027d 134,156-158,166-167,173,181
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3971ffa5a483ab8dc452bc9f59e98e4ed5737700",
+  "prompts": {},
+  "humans": {
+    "h_58c8c93248027d": {
+      "author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
