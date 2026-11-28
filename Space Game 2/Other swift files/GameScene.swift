@@ -705,7 +705,7 @@ extension GameScene {
         if replaced, let offer = currentCargoOffer {
             editCargo(.offer(offer.id, 0))
         } else {
-            refreshCargo(notice: "No eligible replacement right now. Your reroll is still available.")
+            refreshCargo(notice: "No new eligible brick right now. Your reroll is still available.")
         }
     }
 
@@ -758,7 +758,8 @@ extension GameScene {
 
     private func selectStoredBrick(_ id: UUID?) {
         guard let brick = progress.cargo.first(where: { $0.id == id }) else { return }
-        editCargo(.stored(brick.id, brick.rotation))
+        let rotation = brick.definition.rotations.indices.contains(brick.rotation) ? brick.rotation : 0
+        editCargo(.stored(brick.id, rotation))
     }
 
     func deliver(_ id: UUID) {

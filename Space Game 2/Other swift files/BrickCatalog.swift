@@ -36,6 +36,7 @@ struct BrickDefinition {
     let rotations: [CargoShape]
     let color: Int
     let collectionWindow: CollectionWindow?
+    let incompatibleNeighbor: String?
 
     var name: String { destination == "The Moon" ? "Moon Brick" : "\(destination) Brick" }
     var canMoveAfterPlacement: Bool { rule != .lockedAfterPlacement }
@@ -43,12 +44,13 @@ struct BrickDefinition {
     var drawWeight: Int { rule == .rare ? 1 : 10 }
 
     init(_ destination: String, _ baseReward: Int, _ mask: [String], _ rule: Rule = .none,
-         color: Int? = nil, collectionWindow: CollectionWindow? = nil) {
+         color: Int? = nil, collectionWindow: CollectionWindow? = nil, incompatibleNeighbor: String? = nil) {
         self.destination = destination
         self.baseReward = baseReward
         self.rule = rule
         self.color = color ?? OrbitCatalog.byName[destination]!.color
         self.collectionWindow = collectionWindow
+        self.incompatibleNeighbor = incompatibleNeighbor
         let cells = mask.reversed().enumerated().flatMap { y, row in
             row.enumerated().compactMap { x, character in
                 character == "X" ? CargoCell(x: x, y: y) : nil
@@ -68,7 +70,9 @@ struct BrickDefinition {
     var ruleDescription: String? {
         switch rule {
         case .none: return nil
-        case .fixed: return "Fixed orientation"
+        case .fixed:
+            if let incompatibleNeighbor { return "Fixed orientation. Cannot touch \(incompatibleNeighbor), even at a corner." }
+            return "Fixed orientation"
         case .floor: return "Must touch the floor"
         case .leftWall: return "Must touch the left wall"
         case .noSameType: return "Keep edges away from another of this type"
@@ -104,8 +108,8 @@ enum BrickCatalog {
         BrickDefinition("Mercury", 15, ["XX", "XX", "XX", "XX"], .leftWall),
         BrickDefinition("Venus", 14, ["XX.", "XX.", "XXX"], collectionWindow: .morning),
         BrickDefinition("Mars", 19, [".XXX", "XXXX", ".XXX"], .floor),
-        BrickDefinition("Phobos", 18, ["XX"], color: 0x787878),
-        BrickDefinition("Deimos", 18, ["X", "X", "X"], .fixed, color: 0x969696),
+        BrickDefinition("Phobos", 18, ["XX"], .fixed, color: 0x787878, incompatibleNeighbor: "Deimos"),
+        BrickDefinition("Deimos", 18, ["X", "X", "X"], .fixed, color: 0x969696, incompatibleNeighbor: "Phobos"),
         BrickDefinition("Ceres", 26, ["X.X", "XXX", ".X."], collectionWindow: .weekend),
 
         // Jupiter's moons range from peach to reddish brown.
@@ -142,6 +146,7 @@ enum BrickCatalog {
         BrickDefinition("Sedna", 160, ["XX", "X."], .reducesBoost, color: 0xc35c54),
     ]
     static let byDestination = Dictionary(uniqueKeysWithValues: bricks.map { ($0.destination, $0) })
+    static let verticalPhobos = CargoShape(cells: [CargoCell(x: 0, y: 0), CargoCell(x: 0, y: 1)])
 
     static func draw<R: RandomNumberGenerator>(from candidates: [BrickDefinition], random: inout R) -> BrickDefinition? {
         let totalWeight = candidates.reduce(0) { $0 + $1.drawWeight }

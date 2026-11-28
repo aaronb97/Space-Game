@@ -13,6 +13,9 @@ struct CargoCell: Hashable, Codable {
     }
 
     static let edgeOffsets = [Self(x: 1, y: 0), Self(x: -1, y: 0), Self(x: 0, y: 1), Self(x: 0, y: -1)]
+    static let touchOffsets = edgeOffsets + [
+        Self(x: 1, y: 1), Self(x: 1, y: -1), Self(x: -1, y: 1), Self(x: -1, y: -1)
+    ]
 }
 
 struct CargoShape {
@@ -47,10 +50,13 @@ struct CargoBrick: Codable {
         return date >= expiresAt
     }
 
-    var occupiedCells: [CargoCell] {
-        let shape = definition.rotations[rotation]
-        return shape.offsetsFromAnchor.map { anchor + $0 }
+    var placedShape: CargoShape {
+        // Older placements can keep their footprint until they are moved.
+        if destination == "Phobos", rotation == 1 { return BrickCatalog.verticalPhobos }
+        return definition.rotations[rotation]
     }
+
+    var occupiedCells: [CargoCell] { placedShape.offsetsFromAnchor.map { anchor + $0 } }
 }
 
 struct CargoBay {
@@ -74,6 +80,10 @@ struct CargoBay {
         if brick.rule == .floor && !cells.contains(where: { $0.y == 0 }) { return false }
         if brick.rule == .leftWall && !cells.contains(where: { $0.x == 0 }) { return false }
         if brick.rule == .surroundedByMoons && !hasMoonSurround(for: brick, shape: shape, at: anchor) { return false }
+        if let incompatibleNeighbor = brick.incompatibleNeighbor,
+           cells.contains(where: { cell in
+               CargoCell.touchOffsets.contains { occupancy[cell + $0]?.destination == incompatibleNeighbor }
+           }) { return false }
 
         for cell in cells {
             for offset in CargoCell.edgeOffsets {

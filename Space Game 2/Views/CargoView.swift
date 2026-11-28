@@ -259,7 +259,7 @@ final class CargoView: ScrollPanelView {
         ])
 
         for brick in progress.cargo {
-            let shape = brick.definition.rotations[brick.rotation]
+            let shape = brick.placedShape
             let origin = brick.anchor - shape.anchorOffset
             let piece = BrickShapeView(shape: shape, color: UIColor(brick.definition.color),
                                        cellSize: cellSize, selected: brick.id == selectedID)

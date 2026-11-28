@@ -40,7 +40,7 @@ enum ShipUpgrade: String, CaseIterable, Codable {
         case .cargo: return [10, 25, 40, 65, 100]
         case .radar: return [10, 25, 40, 65, 100, 145, 200, 265]
         case .engine: return [10, 20, 35, 50, 70, 95, 120, 150, 185, 225]
-        case .rerolls: return [15, 30, 50]
+        case .rerolls: return [15, 30, 50, 75, 105]
         case .flotationDevice: return [100]
         }
     }
@@ -85,6 +85,10 @@ struct DailyCargoOffer: Codable {
 
     func rerollsRemaining(allowance: Int) -> Int { max(0, allowance - rerollsUsed) }
 
+    func unseenCandidates(in candidates: [BrickDefinition]) -> [BrickDefinition] {
+        candidates.filter { !offeredTypes.contains($0.destination) }
+    }
+
     func isCollectible(at date: Date) -> Bool {
         BrickCatalog.byDestination[destination]?.isCollectible(at: date) == true
     }
@@ -106,10 +110,9 @@ struct DailyCargoOffer: Codable {
         if isFinal, fitAwareFinalDraw == nil {
             fitAwareFinalDraw = rejectedOffersWereUnplaceable == true && currentIsUnplaceable && Bool.random(using: &random)
         }
-        let alternatives = candidates.filter { $0.destination != destination }
+        let alternatives = unseenCandidates(in: candidates)
         let pool = isFinal && fitAwareFinalDraw == true ? alternatives.filter { bay.canFit($0) } : alternatives
-        let unseen = pool.filter { !offeredTypes.contains($0.destination) }
-        guard let next = BrickCatalog.draw(from: unseen.isEmpty ? pool : unseen, random: &random) else { return false }
+        guard let next = BrickCatalog.draw(from: pool, random: &random) else { return false }
         rejectedOffersWereUnplaceable = (rejectedOffersWereUnplaceable ?? true) && currentIsUnplaceable
         replace(with: next.destination, payout: payoutFor(next))
         rerollsUsed += 1
@@ -295,7 +298,8 @@ struct GameProgress: Codable {
             return body.surfaceDistance(from: position, center: center) > minimumDistance
         }
         let candidates = eligibleBricks(in: initialDestinations, at: date)
-        guard let brick = BrickCatalog.draw(from: candidates, random: &random) else { return false }
+        let unseen = previousOffer?.unseenCandidates(in: candidates) ?? candidates
+        guard let brick = BrickCatalog.draw(from: unseen, random: &random) else { return false }
         let payout = quotedPayout(for: brick)
         if var replacement = previousOffer {
             replacement.replace(with: brick.destination, payout: payout)
