@@ -248,6 +248,8 @@ enum OrbitCatalog {
                     .moon(parent: "Mars", period: 0.31891023, cosine: SpacePoint(-8235, 1531, 4206), sine: SpacePoint(-1610, -9231, 208))),
         Destination("Deimos", 6.2, "Moon", 0xc0c0c0,
                     .moon(parent: "Mars", period: 1.26244, cosine: SpacePoint(15851, -15098, -8427), sine: SpacePoint(14354, 17864, -5008))),
+        Destination("Ceres", 473, "Dwarf Planet", 0x9ca3af,
+                    .minor(Elements(2.766000912, 0.078486786, 10.5877605, 80.9949620, 153.9135003, 80.2685577), period: 1680.2616)),
         Destination("Jupiter", 69911, "Planet", 0xfad5a5,
                     .solar(Elements(5.20248019, 0.04853590, 1.29861416, 34.33479152, 14.27495244, 100.29282654),
                            rates: Elements(-0.00002864, 0.00018026, -0.00322699, 3034.90371757, 0.18199196, 0.13024619),

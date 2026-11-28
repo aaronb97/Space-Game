@@ -131,6 +131,7 @@ final class CargoView: ScrollPanelView {
     }
 
     var selection = Selection.inventory
+    private(set) var displayedOfferID: UUID?
     private weak var gridScroll: UIScrollView?
     private var expiryCountdown: (deadline: Date, label: UILabel)?
 
@@ -152,6 +153,9 @@ final class CargoView: ScrollPanelView {
         clear()
         expiryCountdown = nil
         let progress = scene.progress
+        let now = scene.gameDate
+        let currentOffer = progress.availableCargoOffer(at: now)
+        displayedOfferID = currentOffer?.id
         let bay = progress.bay
         if let notice { addText(notice, color: .systemYellow) }
 
@@ -159,14 +163,14 @@ final class CargoView: ScrollPanelView {
         var selectedID: UUID?
         switch selection {
         case .inventory:
-            if progress.canCollect(at: scene.gameDate) {
-                addAction(scene.currentCargoOffer == nil ? "Collect Brick" : "Resume brick placement") { [weak scene] in
+            if progress.canCollect(at: now) {
+                addAction(currentOffer == nil ? "Collect Brick" : "Resume brick placement") { [weak scene] in
                     scene?.collectCargo()
                 }
             }
 
         case .offer(let id, let rotation):
-            if let offer = scene.currentCargoOffer, offer.id == id,
+            if let offer = currentOffer, offer.id == id,
                let definition = BrickCatalog.byDestination[offer.destination] {
                 placement = (definition, rotation, bay)
                 let remaining = offer.rerollsRemaining(allowance: progress.level(.rerolls))
@@ -174,6 +178,7 @@ final class CargoView: ScrollPanelView {
                     scene?.rerollCargo(id)
                 }
                 addBrickHeader(definition, payout: offer.payout, scene: scene, trailing: [reroll])
+                if let window = definition.collectionWindow { addText(window.note) }
             }
 
         case .stored(let id, let rotation):

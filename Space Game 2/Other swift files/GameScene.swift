@@ -28,11 +28,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     private(set) var reachableBodies: Set<String> = []
     private var orbitalTrails: [OrbitCatalog.Trail] = []
 
-    var currentCargoOffer: DailyCargoOffer? {
-        let now = gameDate
-        guard progress.canCollect(at: now) else { return nil }
-        return progress.offer(on: OrbitCatalog.day(containing: now))
-    }
+    var currentCargoOffer: DailyCargoOffer? { progress.availableCargoOffer(at: gameDate) }
 
     private(set) var planetDict: [String: Planet] = [:]
     var currentPlanet: Planet? { progress.flight == nil ? planetDict[progress.dockedAt] : nil }
@@ -399,10 +395,18 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
                 }
             }
             if panel == .cargo {
-                if radarChanged || arrived || cargoDayChanged || cargoExpired {
-                    refreshCargo(notice: cargoExpired ? "Charon cargo expired." : nil)
+                let cargoView = consoleView.cargoView
+                let offerChanged = cargoView.displayedOfferID != progress.availableCargoOffer(at: now)?.id
+                if radarChanged || arrived || cargoDayChanged || cargoExpired || offerChanged {
+                    let windowClosed = offerChanged && progress.canCollect(at: now)
+                        && progress.offer(on: OrbitCatalog.day(containing: now))?.isCollectible(at: now) == false
+                    if windowClosed {
+                        refreshCargo(notice: "The collection window closed. You can collect a new brick.")
+                    } else {
+                        refreshCargo(notice: cargoExpired ? "Charon cargo expired." : nil)
+                    }
                 } else {
-                    consoleView.cargoView.updateExpiryCountdown(at: now)
+                    cargoView.updateExpiryCountdown(at: now)
                 }
             }
             updateCourseControls(at: now)
@@ -678,7 +682,7 @@ extension GameScene {
         consoleView.cargoView.selection = currentCargoOffer.map { .offer($0.id, 0) } ?? .inventory
         showPanel(.cargo)
         if currentCargoOffer == nil {
-            refreshCargo(notice: "No eligible brick offers. Initial offers must be more than 30 minutes away.")
+            refreshCargo(notice: "No eligible brick offers right now. Initial offers must be more than 30 minutes away.")
         }
     }
 

@@ -5,21 +5,47 @@ struct BrickDefinition {
         case none, fixed, floor, leftWall, noSameType, sameTypeOnly, lockedAfterPlacement, perishable
     }
 
+    enum CollectionWindow {
+        case morning, weekend
+
+        var note: String {
+            switch self {
+            case .morning: return "Collect only from 6:00 a.m. to noon, local time."
+            case .weekend: return "Collect only on Saturday and Sunday, local time."
+            }
+        }
+
+        func includes(_ date: Date, in timeZone: TimeZone = .autoupdatingCurrent) -> Bool {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = timeZone
+            switch self {
+            case .morning:
+                return (6..<12).contains(calendar.component(.hour, from: date))
+            case .weekend:
+                let weekday = calendar.component(.weekday, from: date)
+                return weekday == 7 || weekday == 1
+            }
+        }
+    }
+
     let destination: String
     let baseReward: Int
     let rule: Rule
     let rotations: [CargoShape]
     let color: Int
+    let collectionWindow: CollectionWindow?
 
     var name: String { destination == "The Moon" ? "Moon Brick" : "\(destination) Brick" }
     var canMoveAfterPlacement: Bool { rule != .lockedAfterPlacement }
     var shelfLife: TimeInterval? { rule == .perishable ? 72 * 3_600 : nil }
 
-    init(_ destination: String, _ baseReward: Int, _ mask: [String], _ rule: Rule = .none, color: Int? = nil) {
+    init(_ destination: String, _ baseReward: Int, _ mask: [String], _ rule: Rule = .none,
+         color: Int? = nil, collectionWindow: CollectionWindow? = nil) {
         self.destination = destination
         self.baseReward = baseReward
         self.rule = rule
         self.color = color ?? OrbitCatalog.byName[destination]!.color
+        self.collectionWindow = collectionWindow
         let cells = mask.reversed().enumerated().flatMap { y, row in
             row.enumerated().compactMap { x, character in
                 character == "X" ? CargoCell(x: x, y: y) : nil
@@ -51,6 +77,8 @@ struct BrickDefinition {
 
     var minimumReward: Int { (baseReward + 1) / 2 }
 
+    func isCollectible(at date: Date) -> Bool { collectionWindow?.includes(date) ?? true }
+
     func reward(after deliveries: Int) -> Int {
         max(minimumReward, Int(Double(baseReward) * pow(0.85, Double(deliveries))))
     }
@@ -61,10 +89,11 @@ enum BrickCatalog {
         BrickDefinition("Earth", 5, ["XXX", "XXX"], .fixed),
         BrickDefinition("The Moon", 10, ["X", "X"]),
         BrickDefinition("Mercury", 15, ["XX", "XX", "XX", "XX"], .leftWall),
-        BrickDefinition("Venus", 14, ["XX.", "XX.", "XXX"]),
-        BrickDefinition("Mars", 19, ["XXXXX", "XXXXX", ".XXX."], .floor),
+        BrickDefinition("Venus", 14, ["XX.", "XX.", "XXX"], collectionWindow: .morning),
+        BrickDefinition("Mars", 19, [".XXX", "XXXX", ".XXX"], .floor),
         BrickDefinition("Phobos", 18, ["XX"], color: 0x787878),
         BrickDefinition("Deimos", 18, ["X", "X", "X"], .fixed, color: 0x969696),
+        BrickDefinition("Ceres", 26, ["X.X", "XXX", ".X."], collectionWindow: .weekend),
 
         // Jupiter's moons range from peach to reddish brown.
         BrickDefinition("Io", 28, ["XX", "XX", "X."], .noSameType, color: 0xe9ac6e),
