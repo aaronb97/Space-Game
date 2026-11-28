@@ -1,0 +1,21 @@
+"Space Game 2/Views/CargoView.swift"
+  h_58c8c93248027d 70,100,350
+  h_58c8c93248027d 399-401
+"Space Game 2/Other swift files/GameProgress.swift"
+  h_58c8c93248027d 82-83,88-89,111,135,261,332-338
+"Space Game 2/Other swift files/GameScene.swift"
+  h_58c8c93248027d 176,186-190,205,224,711-715,727-744
+"Space Game 2/Views/ConsoleView.swift"
+  h_58c8c93248027d 18-20,36,124-128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0830157f446ede1508d96f34b52a3e01e44536b5",
+  "prompts": {},
+  "humans": {
+    "h_58c8c93248027d": {
+      "author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
