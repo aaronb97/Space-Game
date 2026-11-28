@@ -54,36 +54,36 @@ struct BrickDefinition {
 
 enum BrickCatalog {
     static let bricks = [
-        BrickDefinition("Earth", 10, ["XXXX", "XXXX"], .fixed),
-        BrickDefinition("The Moon", 12, ["X", "X"]),
-        BrickDefinition("Mercury", 20, ["XX", "XX", "XX", "XX"], .leftWall),
-        BrickDefinition("Venus", 18, ["XX.", "XX.", "XXX"]),
-        BrickDefinition("Mars", 30, ["XXXXX", "XXXXX", ".XXX."], .floor),
-        BrickDefinition("Phobos", 26, ["XX"], color: 0x787878),
-        BrickDefinition("Deimos", 26, ["X", "X", "X"], .fixed, color: 0x969696),
+        BrickDefinition("Earth", 5, ["XXX", "XXX"], .fixed),
+        BrickDefinition("The Moon", 10, ["X", "X"]),
+        BrickDefinition("Mercury", 15, ["XX", "XX", "XX", "XX"], .leftWall),
+        BrickDefinition("Venus", 14, ["XX.", "XX.", "XXX"]),
+        BrickDefinition("Mars", 19, ["XXXXX", "XXXXX", ".XXX."], .floor),
+        BrickDefinition("Phobos", 18, ["XX"], color: 0x787878),
+        BrickDefinition("Deimos", 18, ["X", "X", "X"], .fixed, color: 0x969696),
 
         // Jupiter's moons range from peach to reddish brown.
-        BrickDefinition("Io", 50, ["XX", "XX", "X."], .noSameType, color: 0xe9ac6e),
-        BrickDefinition("Europa", 52, ["XX", "XX"], .sameTypeOnly, color: 0xf6ddbc),
-        BrickDefinition("Ganymede", 56, ["XXXX", "XXXX", "XX..", "XX.."], color: 0xc69269),
-        BrickDefinition("Callisto", 54, ["XXX", "XXX"], .leftWall, color: 0x9b7051),
+        BrickDefinition("Io", 28, ["XX", "XX", "X."], .noSameType, color: 0xe9ac6e),
+        BrickDefinition("Europa", 29, ["XX", "XX"], .sameTypeOnly, color: 0xf6ddbc),
+        BrickDefinition("Ganymede", 31, ["XXXX", "XXXX", "XX..", "XX.."], color: 0xc69269),
+        BrickDefinition("Callisto", 30, ["XXX", "XXX"], .leftWall, color: 0x9b7051),
 
         // Saturn's moons use cream, sand, and gold.
-        BrickDefinition("Mimas", 76, ["X"], color: 0xe7dfb7),
-        BrickDefinition("Enceladus", 78, ["X", "X", "X"], .leftWall, color: 0xf4edcf),
-        BrickDefinition("Tethys", 80, ["X.X", "XXX"], color: 0xcfc18d),
-        BrickDefinition("Dione", 80, ["XX.", "XXX", ".XX"], .noSameType, color: 0xb6a671),
-        BrickDefinition("Rhea", 82, ["XXXX", "XXXX"], .sameTypeOnly, color: 0xd8c078),
-        BrickDefinition("Titan", 86, ["XXXXX", "XXXXX", "XXXXX", "XXXX."], .floor, color: 0xc39e50),
-        BrickDefinition("Iapetus", 80, ["XXXX"], .fixed, color: 0x8a784b),
+        BrickDefinition("Mimas", 40, ["X"], color: 0xe7dfb7),
+        BrickDefinition("Enceladus", 41, ["X", "X", "X"], .leftWall, color: 0xf4edcf),
+        BrickDefinition("Tethys", 42, ["X.X", "XXX"], color: 0xcfc18d),
+        BrickDefinition("Dione", 42, ["XX.", "XXX", ".XX"], .noSameType, color: 0xb6a671),
+        BrickDefinition("Rhea", 43, ["XXXX", "XXXX"], .sameTypeOnly, color: 0xd8c078),
+        BrickDefinition("Titan", 45, ["XXXXX", "XXXXX", "XXXXX", "XXXX."], .floor, color: 0xc39e50),
+        BrickDefinition("Iapetus", 42, ["XXXX"], .fixed, color: 0x8a784b),
 
         // Uranus's moons use cyan shades, and Neptune's Triton is blue.
-        BrickDefinition("Miranda", 112, ["XX.", "XXX", ".XX"], .leftWall, color: 0x7cc9d3),
-        BrickDefinition("Ariel", 114, ["XXX", "XXX"], .noSameType, color: 0xb0e7eb),
-        BrickDefinition("Umbriel", 114, ["X..X", "XXXX", "XXXX"], .sameTypeOnly, color: 0x478791),
-        BrickDefinition("Titania", 122, ["XXXXX", "XXXXX", "XXXXX"], .floor, color: 0x52b3c7),
-        BrickDefinition("Oberon", 120, ["XXXXX", "XX.XX", "XX..."], color: 0x5d9dab),
-        BrickDefinition("Triton", 165, ["XXXXX", "XXXXX", "X....", "X...."], .floor, color: 0x7d9be5),
+        BrickDefinition("Miranda", 56, ["XX.", "XXX", ".XX"], .leftWall, color: 0x7cc9d3),
+        BrickDefinition("Ariel", 57, ["XXX", "XXX"], .noSameType, color: 0xb0e7eb),
+        BrickDefinition("Umbriel", 57, ["X..X", "XXXX", "XXXX"], .sameTypeOnly, color: 0x478791),
+        BrickDefinition("Titania", 61, ["XXXXX", "XXXXX", "XXXXX"], .floor, color: 0x52b3c7),
+        BrickDefinition("Oberon", 60, ["XXXXX", "XX.XX", "XX..."], color: 0x5d9dab),
+        BrickDefinition("Triton", 80, ["XXXXX", "XXXXX", "X....", "X...."], .floor, color: 0x7d9be5),
     ]
     static let byDestination = Dictionary(uniqueKeysWithValues: bricks.map { ($0.destination, $0) })
 }
