@@ -51,6 +51,7 @@ enum OrbitCatalog {
         var isLandable: Bool {
             ["Moon", "Rocky Planet", "Dwarf Planet", "Dwarf Planet Candidate"].contains(type)
         }
+        var isGiantPlanet: Bool { type == "Planet" }
 
         func surfaceDistance(from point: SpacePoint, center: SpacePoint) -> Double {
             max(0, (center - point).length - radius)

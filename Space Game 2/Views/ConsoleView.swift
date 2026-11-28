@@ -141,7 +141,7 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
         guard let gameScene else { return }
         let row = picker.selectedRow(inComponent: 0)
         let previous = preserveSelection && rows.indices.contains(row) ? rows[row] : nil
-        rows = gameScene.planetDict.values.filter { $0.destination.isLandable }
+        rows = gameScene.planetDict.values.filter { gameScene.progress.canLand(on: $0.destination) }
             .map { ($0, gameScene.distance(to: $0)) }
             .sorted { ($0.1, $0.0.destination.name) < ($1.1, $1.0.destination.name) }
             .map(\.0)

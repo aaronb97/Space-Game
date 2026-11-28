@@ -4,6 +4,7 @@ struct BrickDefinition {
     enum Rule {
         case none, fixed, floor, leftWall, noSameType, sameTypeOnly, lockedAfterPlacement, perishable
         case explosive, rare, blocksLoading, reducesBoost
+        case surroundedByMoons
     }
 
     enum CollectionWindow {
@@ -78,7 +79,13 @@ struct BrickDefinition {
         case .rare: return "One-tenth the usual offer weight"
         case .blocksLoading: return "Blocks new brick placement while aboard"
         case .reducesBoost: return "Each Sedna brick aboard halves the speed added by a boost"
+        case .surroundedByMoons: return "Every outside edge must touch \(destination) moon bricks"
         }
+    }
+
+    func acceptsSupportingMoon(_ brick: BrickDefinition) -> Bool {
+        guard rule == .surroundedByMoons, let body = OrbitCatalog.byName[brick.destination] else { return false }
+        return body.type == "Moon" && body.system == destination
     }
 
     var minimumReward: Int { (baseReward + 1) / 2 }
@@ -102,27 +109,31 @@ enum BrickCatalog {
         BrickDefinition("Ceres", 26, ["X.X", "XXX", ".X."], collectionWindow: .weekend),
 
         // Jupiter's moons range from peach to reddish brown.
-        BrickDefinition("Io", 28, ["XX", "XX", "X."], .noSameType, color: 0xe9ac6e),
-        BrickDefinition("Europa", 29, ["XX", "XX"], .sameTypeOnly, color: 0xf6ddbc),
+        BrickDefinition("Jupiter", 110, ["XXXX", "XXXX", "XXXX", "XXXX"], .surroundedByMoons),
+        BrickDefinition("Io", 28, ["XX", "XX", "X."], color: 0xe9ac6e),
+        BrickDefinition("Europa", 29, ["XX", "XX"], color: 0xf6ddbc),
         BrickDefinition("Ganymede", 31, ["XXXX", "XXXX", "XX..", "XX.."], color: 0xc69269),
-        BrickDefinition("Callisto", 30, ["XXX", "XXX"], .leftWall, color: 0x9b7051),
+        BrickDefinition("Callisto", 30, ["XXX", "XXX"], color: 0x9b7051),
 
         // Saturn's moons use cream, sand, and gold.
+        BrickDefinition("Saturn", 130, ["XXXX", "X..X", "X..X", "XXXX"], .surroundedByMoons),
         BrickDefinition("Mimas", 40, ["X"], color: 0xe7dfb7),
-        BrickDefinition("Enceladus", 41, ["X", "X", "X"], .leftWall, color: 0xf4edcf),
+        BrickDefinition("Enceladus", 41, ["X", "X", "X"], color: 0xf4edcf),
         BrickDefinition("Tethys", 42, ["X.X", "XXX"], color: 0xcfc18d),
-        BrickDefinition("Dione", 42, ["XX.", "XXX", ".XX"], .noSameType, color: 0xb6a671),
-        BrickDefinition("Rhea", 43, ["XXXX", "XXXX"], .sameTypeOnly, color: 0xd8c078),
-        BrickDefinition("Titan", 45, ["XXXXX", "XXXXX", "XXXXX", "XXXX."], .floor, color: 0xc39e50),
-        BrickDefinition("Iapetus", 42, ["XXXX"], .fixed, color: 0x8a784b),
+        BrickDefinition("Dione", 42, ["XX.", "XXX", ".XX"], color: 0xb6a671),
+        BrickDefinition("Rhea", 43, ["XXXX", "XXXX"], color: 0xd8c078),
+        BrickDefinition("Titan", 45, ["XXXX", "XXXX", "XXX."], color: 0xc39e50),
+        BrickDefinition("Iapetus", 42, ["XXXX"], color: 0x8a784b),
 
         // Uranus's moons use cyan shades, and Neptune's Triton is blue.
-        BrickDefinition("Miranda", 56, ["XX.", "XXX", ".XX"], .leftWall, color: 0x7cc9d3),
-        BrickDefinition("Ariel", 57, ["XXX", "XXX"], .noSameType, color: 0xb0e7eb),
-        BrickDefinition("Umbriel", 57, ["X..X", "XXXX", "XXXX"], .sameTypeOnly, color: 0x478791),
-        BrickDefinition("Titania", 61, ["XXXXX", "XXXXX", "XXXXX"], .floor, color: 0x52b3c7),
+        BrickDefinition("Uranus", 150, ["XXXX", "XXXX", "XXXX", "XXXX"], .surroundedByMoons),
+        BrickDefinition("Miranda", 56, ["XX.", "XXX", ".XX"], color: 0x7cc9d3),
+        BrickDefinition("Ariel", 57, ["XXX", "XXX"], color: 0xb0e7eb),
+        BrickDefinition("Umbriel", 57, ["X..X", "XXXX", "XXXX"], color: 0x478791),
+        BrickDefinition("Titania", 61, ["XXXXX", "XXXXX", "XXXXX"], color: 0x52b3c7),
         BrickDefinition("Oberon", 60, ["XXXXX", "XX.XX", "XX..."], color: 0x5d9dab),
-        BrickDefinition("Triton", 80, ["XXXXX", "XXXXX", "X....", "X...."], .floor, color: 0x7d9be5),
+        BrickDefinition("Neptune", 170, ["XXXX", "XXXX", "XXXX", "XXXX"], .surroundedByMoons),
+        BrickDefinition("Triton", 80, ["XXXXX", "X....", "X....", "X....", "X...."], color: 0x7d9be5),
         BrickDefinition("Pluto", 90, ["..XXX", "..X..", "XXX.."], .lockedAfterPlacement),
         BrickDefinition("Charon", 90, ["X..", "XXX"], .perishable, color: 0xc0947c),
         BrickDefinition("Haumea", 110, [".XX", "XX."], .explosive),

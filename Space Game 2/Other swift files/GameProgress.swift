@@ -33,7 +33,7 @@ struct Flight: Codable {
 }
 
 enum ShipUpgrade: String, CaseIterable, Codable {
-    case cargo, radar, engine, rerolls
+    case cargo, radar, engine, rerolls, flotationDevice
 
     private var prices: [Int] {
         switch self {
@@ -41,6 +41,7 @@ enum ShipUpgrade: String, CaseIterable, Codable {
         case .radar: return [10, 25, 40, 65, 100, 145, 200, 265]
         case .engine: return [10, 20, 35, 50, 70, 95, 120, 150, 185, 225]
         case .rerolls: return [15, 30, 50]
+        case .flotationDevice: return [100]
         }
     }
 
@@ -179,10 +180,14 @@ struct GameProgress: Codable {
     var bay: CargoBay { CargoBay(level: level(.cargo), bricks: cargo) }
     var isCargoLoadingBlocked: Bool { cargo.contains { $0.definition.rule == .blocksLoading } }
 
+    func canLand(on destination: OrbitCatalog.Destination) -> Bool {
+        destination.isLandable || (destination.isGiantPlanet && level(.flotationDevice) > 0)
+    }
+
     @discardableResult
     mutating func setCourse(to destination: String, from position: SpacePoint, centers: [String: SpacePoint],
                             surfaceDistance: Double, at date: Date) -> Bool {
-        guard OrbitCatalog.byName[destination]?.isLandable == true,
+        guard let body = OrbitCatalog.byName[destination], canLand(on: body),
               destination != flight?.destination, flight != nil || destination != dockedAt else { return false }
         let departure = flight == nil ? dockedAt : nil
         let system = departureSystem
@@ -269,7 +274,8 @@ struct GameProgress: Codable {
     private func eligibleBricks(in reachable: Set<String>, at date: Date) -> [BrickDefinition] {
         let emptyBay = CargoBay(level: level(.cargo))
         return BrickCatalog.bricks.filter {
-            reachable.contains($0.destination) && $0.isCollectible(at: date) && emptyBay.canFit($0)
+            guard reachable.contains($0.destination), let body = OrbitCatalog.byName[$0.destination] else { return false }
+            return canLand(on: body) && $0.isCollectible(at: date) && emptyBay.canFitInEmptyBay($0)
         }
     }
 
@@ -315,7 +321,8 @@ struct GameProgress: Codable {
                                                      at date: Date, random: inout R) -> CargoLoadResult? {
         expireCargo(at: date)
         guard let offer = availableCargoOffer(at: date),
-              offer.id == offerID, let definition = BrickCatalog.byDestination[offer.destination] else { return nil }
+              offer.id == offerID, let definition = BrickCatalog.byDestination[offer.destination],
+              let body = OrbitCatalog.byName[offer.destination], canLand(on: body) else { return nil }
         let currentBay = bay
         guard currentBay.permits(definition, rotation: rotation, at: anchor) else { return nil }
         let expiresAt = definition.shelfLife.map { date.addingTimeInterval($0) }

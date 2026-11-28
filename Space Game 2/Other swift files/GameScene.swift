@@ -465,7 +465,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     }
 
     private func updateRocketAppearance() {
-        let unlocked = progress.visited.count == OrbitCatalog.landableDestinations.count
+        let unlocked = OrbitCatalog.landableDestinations.allSatisfy { progress.visited.contains($0.name) }
         guard hasBlueRocket != unlocked else { return }
         rocket.texture = SKTexture(imageNamed: unlocked ? "blue rocket" : "rocket.png")
         hasBlueRocket = unlocked
@@ -811,6 +811,7 @@ extension GameScene {
             case .radar: title = "Radar"
             case .engine: title = "Engine"
             case .rerolls: title = "Rerolls"
+            case .flotationDevice: title = "Flotation device"
             }
             let details = upgradeDescription(for: upgrade, at: level)
             upgrades.addUpgradeTrack(title, details: details, upgrade: upgrade, level: level,
@@ -845,6 +846,8 @@ extension GameScene {
             return "Next upgrade: increase base speed from \(current) to \(next)"
         case .rerolls:
             return "Next upgrade: increase rerolls per offer from \(level) to \(nextLevel)"
+        case .flotationDevice:
+            return "Unlock landings and cargo for Jupiter, Saturn, Uranus, and Neptune"
         }
     }
 }

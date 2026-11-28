@@ -73,6 +73,7 @@ struct CargoBay {
         guard cells.allSatisfy({ contains($0) && occupancy[$0] == nil }) else { return false }
         if brick.rule == .floor && !cells.contains(where: { $0.y == 0 }) { return false }
         if brick.rule == .leftWall && !cells.contains(where: { $0.x == 0 }) { return false }
+        if brick.rule == .surroundedByMoons && !hasMoonSurround(for: brick, shape: shape, at: anchor) { return false }
 
         for cell in cells {
             for offset in CargoCell.edgeOffsets {
@@ -95,6 +96,27 @@ struct CargoBay {
             }
         }
         return false
+    }
+
+    func canFitInEmptyBay(_ brick: BrickDefinition) -> Bool {
+        guard brick.rule == .surroundedByMoons else { return canFit(brick) }
+        return brick.rotations.contains { $0.width + 2 <= width && $0.height + 2 <= height }
+    }
+
+    private func hasMoonSurround(for brick: BrickDefinition, shape: CargoShape, at anchor: CargoCell) -> Bool {
+        let origin = anchor - shape.anchorOffset
+        let right = origin.x + shape.width
+        let top = origin.y + shape.height
+        let horizontalEdges = (origin.x..<right).flatMap { x in
+            [CargoCell(x: x, y: origin.y - 1), CargoCell(x: x, y: top)]
+        }
+        let verticalEdges = (origin.y..<top).flatMap { y in
+            [CargoCell(x: origin.x - 1, y: y), CargoCell(x: right, y: y)]
+        }
+        return (horizontalEdges + verticalEdges).allSatisfy { cell in
+            guard contains(cell), let moon = occupancy[cell] else { return false }
+            return brick.acceptsSupportingMoon(moon.definition)
+        }
     }
 
     private func contains(_ cell: CargoCell) -> Bool {
