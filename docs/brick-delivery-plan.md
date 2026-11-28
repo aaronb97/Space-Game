@@ -47,13 +47,13 @@ Each body gets a fixed base reward that generally rises with its typical distanc
 |---|---|
 | Docked, close-up | Show **Set a Course**. The brick collection action appears after launch. |
 | Traveling, close-up | Put **Collect Brick** in the space normally occupied by **Set a Course**. Tapping the flight readout still opens the course picker. |
-| In flight, daily brick already placed | Replace the collect action with a disabled **Collected today** in the same slot. An unplaced offer keeps its action available. |
+| In flight, daily brick already placed | Hide the collect action once the daily brick is placed. An unplaced offer keeps the action available. |
 | Map overview | Hide the flight actions with the flight panel at the existing zoom threshold. Returning to the close-up restores the appropriate controls. |
 | Cargo or Upgrades open | Show a cargo-crate icon at the upper left of the **panel itself**, with an upgrades icon immediately to its right. Use the same icon strip on the flight panel and both new screens. Each icon takes its own taps. A Back action returns to flight. The picker keeps its existing Cancel action. |
 
-**Cargo** expands and moves up using the picker’s existing half-second panel transition. Give the grid the available width. Place the selected brick's name, address, dimensions, rotation, and delivery action beside or below it as space permits. The daily button opens the panel in placement mode with the offered brick, its destination, and **Reroll (2 left)**. Update the count after a successful reroll. Show the current delivery value and whether the first-delivery bonus applies when inspecting a brick. Scroll the details or panel content on small phones, and allow a larger grid view if the upgraded bay would make precise taps difficult.
+**Cargo** expands and moves up using the picker’s existing half-second panel transition. Give the grid the available width. Tapping a stored brick selects it for moving and shows its name, destination, and available actions. Light gray cells mark valid placement anchors. The trash icon opens the discard confirmation. The daily button opens the panel in placement mode with the offered brick, its destination, and **Reroll (2 left)**. Update the count after a successful reroll. Show the current delivery value and whether the first-delivery bonus applies when inspecting a brick. Scroll the details or panel content on small phones, and allow a larger grid view if the upgraded bay would make precise taps difficult.
 
-**Upgrades** uses the same transition. Show the wallet and three rows with the current value, next value, and price. A purchase updates the balance, row, and affected game state together. Opening either panel keeps the trip running. Closing a panel or canceling placement spends nothing.
+**Upgrades** uses the same transition. Show the wallet and a row of squares for each upgrade track. Purchased squares fill in. Show the price inside the next square. Tapping it buys the upgrade. Opening either panel keeps the trip running. Closing a panel or canceling placement spends nothing.
 
 ## Upgrade economy
 

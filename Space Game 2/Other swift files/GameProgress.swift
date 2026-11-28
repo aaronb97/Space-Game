@@ -120,6 +120,30 @@ struct GameProgress: Codable {
     private var boostUsedThrough: Int?
     private var dailyOffer: DailyCargoOffer?
 
+#if DEBUG
+    private var debugClockOffset: TimeInterval?
+
+    mutating func addDebugMoney() {
+        balance += Self.debugMoneyAmount
+    }
+
+    static let debugMoneyAmount = 1_000
+
+    mutating func advanceDebugDay(from realDate: Date) {
+        let now = gameDate(at: realDate)
+        guard let tomorrow = Calendar.autoupdatingCurrent.date(byAdding: .day, value: 1, to: now) else { return }
+        debugClockOffset = tomorrow.timeIntervalSince(realDate)
+    }
+#endif
+
+    func gameDate(at realDate: Date = Date()) -> Date {
+#if DEBUG
+        return realDate.addingTimeInterval(debugClockOffset ?? 0)
+#else
+        return realDate
+#endif
+    }
+
     var departureSystem: String {
         flight?.departureSystem ?? OrbitCatalog.byName[dockedAt]?.system ?? dockedAt
     }

@@ -27,6 +27,16 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
         let cargo = iconButton("shippingbox", label: "Cargo") { [weak gameScene] in gameScene?.openCargo() }
         let upgrades = iconButton("arrow.up.circle", label: "Upgrades") { [weak gameScene] in gameScene?.openUpgrades() }
         let header = UIStackView(arrangedSubviews: [cargo, upgrades])
+#if DEBUG
+        let developer = UIButton(type: .system)
+        developer.setTitle("Dev", for: .normal)
+        developer.setTitleColor(.systemYellow, for: .normal)
+        developer.accessibilityLabel = "Dev Menu"
+        developer.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        developer.menu = gameScene.makeDeveloperMenu()
+        developer.showsMenuAsPrimaryAction = true
+        header.addArrangedSubview(developer)
+#endif
         header.spacing = 2
         addSubview(header)
         header.translatesAutoresizingMaskIntoConstraints = false
@@ -105,9 +115,10 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
         upgradesView.isHidden = panel != .upgrades
     }
 
-    func setNotification(_ text: String) {
-        notificationLabel.text = text
+    func setNotification(_ text: String?) {
         notificationTimer?.invalidate()
+        notificationLabel.text = text
+        guard text != nil else { return }
         notificationTimer = Timer.scheduledTimer(withTimeInterval: 8, repeats: false) { [weak self] _ in
             self?.notificationLabel.text = nil
         }

@@ -45,58 +45,134 @@ class ScrollPanelView: UIScrollView {
         button.addAction(UIAction { _ in handler() }, for: .touchUpInside)
         stack.addArrangedSubview(button)
     }
+
+    func addUpgradeHeader(balance: Int) {
+        let title = UILabel()
+        title.text = "Upgrades"
+        title.font = .boldSystemFont(ofSize: 19)
+        title.textColor = .white
+
+        let wallet = UILabel()
+        wallet.text = "\(balance.formatted()) space money"
+        wallet.font = .systemFont(ofSize: 15)
+        wallet.textColor = .systemTeal
+        wallet.textAlignment = .right
+
+        let header = UIStackView(arrangedSubviews: [title, wallet])
+        header.alignment = .firstBaseline
+        header.spacing = 8
+        stack.addArrangedSubview(header)
+    }
+
+    func addUpgradeTrack(_ title: String, details: String, upgrade: ShipUpgrade, level: Int,
+                         balance: Int, purchase: @escaping () -> Void) {
+        let price = upgrade.price(at: level)
+        let canAfford = price.map { balance >= $0 } ?? false
+        let name = UILabel()
+        name.text = title
+        name.font = .boldSystemFont(ofSize: 19)
+        name.textColor = .white
+        name.accessibilityValue = "\(level) of \(upgrade.maxLevel) upgrades purchased"
+        stack.addArrangedSubview(name)
+        addText(details, color: UIColor.white.withAlphaComponent(0.78))
+
+        let steps = UIStackView()
+        steps.distribution = .fillEqually
+        for index in 0..<ShipUpgrade.engine.maxLevel {
+            guard index < upgrade.maxLevel else {
+                steps.addArrangedSubview(UIView())
+                continue
+            }
+            let acquired = index < level
+            let isNext = index == level
+            let button = UIButton(type: .custom)
+            button.isEnabled = isNext && canAfford
+            button.isAccessibilityElement = isNext
+            if isNext, let price {
+                button.accessibilityLabel = "\(title) level \(index + 1), \(price) space money"
+                button.addAction(UIAction { _ in purchase() }, for: .touchUpInside)
+            }
+            let square = UILabel()
+            square.isUserInteractionEnabled = false
+            square.isAccessibilityElement = false
+            square.text = isNext ? price?.formatted() : nil
+            square.textColor = canAfford ? .systemTeal : .lightGray
+            square.font = .monospacedDigitSystemFont(ofSize: 10, weight: .semibold)
+            square.textAlignment = .center
+            square.adjustsFontSizeToFitWidth = true
+            square.minimumScaleFactor = 0.65
+            square.backgroundColor = acquired ? .systemTeal : .clear
+            square.layer.borderWidth = isNext ? 2 : 1
+            square.layer.borderColor = (isNext && canAfford ? UIColor.systemTeal
+                                         : UIColor.white.withAlphaComponent(isNext ? 0.6 : 0.25)).cgColor
+            square.layer.cornerRadius = 3
+            square.translatesAutoresizingMaskIntoConstraints = false
+            button.addSubview(square)
+            let preferredSize = square.widthAnchor.constraint(equalToConstant: 22)
+            preferredSize.priority = .defaultHigh
+            NSLayoutConstraint.activate([
+                square.centerXAnchor.constraint(equalTo: button.centerXAnchor),
+                square.centerYAnchor.constraint(equalTo: button.centerYAnchor),
+                square.widthAnchor.constraint(lessThanOrEqualTo: button.widthAnchor, constant: -4),
+                square.heightAnchor.constraint(equalTo: square.widthAnchor),
+                preferredSize
+            ])
+            steps.addArrangedSubview(button)
+        }
+        steps.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        stack.addArrangedSubview(steps)
+    }
 }
 
 final class CargoView: ScrollPanelView {
     enum Selection: Equatable {
-        case inventory(UUID?)
+        case inventory
         case offer(UUID, Int)
         case move(UUID, Int)
     }
 
-    var selection = Selection.inventory(nil)
+    var selection = Selection.inventory
     private weak var gridScroll: UIScrollView?
+
+    override init() {
+        super.init()
+        let fitsConsole = contentLayoutGuide.heightAnchor.constraint(equalTo: frameLayoutGuide.heightAnchor)
+        fitsConsole.priority = .defaultLow
+        NSLayoutConstraint.activate([
+            contentLayoutGuide.heightAnchor.constraint(greaterThanOrEqualTo: frameLayoutGuide.heightAnchor),
+            fitsConsole
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
 
     func render(scene: GameScene, notice: String? = nil) {
         let horizontalOffset = gridScroll?.contentOffset.x ?? 0
         clear()
         let progress = scene.progress
         let bay = progress.bay
-        let colors: [UIColor] = [.systemBlue, .systemOrange, .systemPurple, .systemGreen, .systemPink, .systemIndigo, .systemBrown]
-        let cargoColors = Dictionary(uniqueKeysWithValues: progress.cargo.enumerated().map { ($0.element.id, colors[$0.offset % colors.count]) })
-        addText("Cargo · \(Self.size(bay.width, bay.height))", title: true)
         if let notice { addText(notice, color: .systemYellow) }
 
         var placement: (definition: BrickDefinition, rotation: Int, bay: CargoBay)?
         var selectedID: UUID?
         switch selection {
-        case .inventory(let id):
-            if progress.canCollect(at: Date()) {
+        case .inventory:
+            if progress.canCollect(at: scene.gameDate) {
                 addAction(scene.currentCargoOffer == nil ? "Collect Brick" : "Resume brick placement") { [weak scene] in
                     scene?.collectCargo()
                 }
-            }
-            selectedID = id
-            if let brick = progress.cargo.first(where: { $0.id == id }) {
-                describe(brick.definition, rotation: brick.rotation, scene: scene)
-                if progress.flight == nil && progress.dockedAt == brick.destination {
-                    addAction("Deliver for \(progress.reward(for: brick.definition))") { [weak scene] in scene?.deliver(brick.id) }
-                }
-                addAction("Move brick") { [weak scene] in scene?.editCargo(.move(brick.id, brick.rotation)) }
-                addAction("Discard brick") { [weak scene] in scene?.confirmDiscard(brick.id) }
-            } else {
-                addText(progress.cargo.isEmpty ? "Your hold is empty." : "Select a brick to view its delivery details.")
             }
 
         case .offer(let id, let rotation):
             if let offer = scene.currentCargoOffer, offer.id == id,
                let definition = BrickCatalog.byDestination[offer.destination] {
                 placement = (definition, rotation, bay)
-                describe(definition, rotation: rotation, scene: scene)
+                addBrickHeader(definition, scene: scene)
                 addAction("Reroll (\(2 - offer.rerollsUsed) left)", enabled: offer.rerollsUsed < 2) { [weak scene] in
                     scene?.rerollCargo(id)
                 }
-                addAction("View stored cargo") { [weak scene] in scene?.editCargo(.inventory(nil)) }
+                addAction("View stored cargo") { [weak scene] in scene?.editCargo(.inventory) }
             }
 
         case .move(let id, let rotation):
@@ -104,110 +180,214 @@ final class CargoView: ScrollPanelView {
                 selectedID = id
                 let movingBay = CargoBay(level: progress.level(.cargo), bricks: progress.cargo, excluding: id)
                 placement = (brick.definition, rotation, movingBay)
-                describe(brick.definition, rotation: rotation, scene: scene)
-                addAction("Cancel move") { [weak scene] in scene?.editCargo(.inventory(id)) }
+                let trash = iconButton("trash", label: "Discard brick", tint: .systemRed) { [weak scene] in
+                    scene?.confirmDiscard(id)
+                }
+                let close = iconButton("xmark", label: "Deselect brick") { [weak scene] in
+                    scene?.editCargo(.inventory)
+                }
+                addBrickHeader(brick.definition, scene: scene, trailing: [trash, close])
+                if progress.flight == nil && progress.dockedAt == brick.destination {
+                    addAction("Deliver for \(progress.reward(for: brick.definition))") { [weak scene] in scene?.deliver(id) }
+                }
             }
         }
 
         if let placement {
-            if placement.definition.rotations.count > 1 {
-                addAction("Rotate brick") { [weak scene] in scene?.rotateCargo(count: placement.definition.rotations.count) }
-            }
+            if let rule = placement.definition.ruleDescription { addText(rule) }
             if !placement.bay.canFit(placement.definition) {
                 addText("This brick cannot fit in the current arrangement.", color: .systemYellow)
-            } else {
-                addText("Tap a highlighted cell to place the brick at its marked anchor.")
             }
-            stack.addArrangedSubview(footprint(placement.definition.rotations[placement.rotation]))
+            if case .offer = selection {
+                stack.addArrangedSubview(footprint(placement.definition, rotation: placement.rotation))
+            } else if placement.definition.rotations.count > 1 {
+                stack.addArrangedSubview(footprint(placement.definition, rotation: placement.rotation))
+            }
         }
 
+        let cellSize: CGFloat = 22
+        let columns = max(bay.width, (bay.occupancy.keys.map(\.x).max() ?? -1) + 1)
+        let rows = max(bay.height, (bay.occupancy.keys.map(\.y).max() ?? -1) + 1)
+        if columns > bay.width || rows > bay.height {
+            addText("Move or deliver overflow cargo to clear the extra space.")
+        }
         let scroll = UIScrollView()
         scroll.accessibilityLabel = "Cargo grid"
         scroll.translatesAutoresizingMaskIntoConstraints = false
-        let grid = UIStackView()
-        grid.axis = .vertical
-        grid.spacing = 1
+        let grid = UIView()
         grid.translatesAutoresizingMaskIntoConstraints = false
         scroll.addSubview(grid)
-        stack.addArrangedSubview(scroll)
+        let gridArea = UIView()
+        gridArea.addSubview(scroll)
+        stack.addArrangedSubview(gridArea)
         let compact = scroll.contentLayoutGuide.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor)
         compact.priority = .defaultHigh
         NSLayoutConstraint.activate([
+            scroll.leadingAnchor.constraint(equalTo: gridArea.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: gridArea.trailingAnchor),
+            scroll.topAnchor.constraint(greaterThanOrEqualTo: gridArea.topAnchor),
+            scroll.bottomAnchor.constraint(lessThanOrEqualTo: gridArea.bottomAnchor),
+            scroll.centerYAnchor.constraint(equalTo: gridArea.centerYAnchor),
             grid.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
             grid.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
             grid.leadingAnchor.constraint(greaterThanOrEqualTo: scroll.contentLayoutGuide.leadingAnchor),
             grid.trailingAnchor.constraint(lessThanOrEqualTo: scroll.contentLayoutGuide.trailingAnchor),
             grid.centerXAnchor.constraint(equalTo: scroll.contentLayoutGuide.centerXAnchor),
             compact,
-            scroll.heightAnchor.constraint(equalToConstant: CGFloat(bay.height * 44 + bay.height - 1))
+            grid.widthAnchor.constraint(equalToConstant: CGFloat(columns) * cellSize),
+            scroll.heightAnchor.constraint(equalToConstant: CGFloat(rows) * cellSize),
+            grid.heightAnchor.constraint(equalTo: scroll.heightAnchor)
         ])
-        for y in (0..<bay.height).reversed() {
-            let row = UIStackView()
-            row.spacing = 1
-            grid.addArrangedSubview(row)
-            for x in 0..<bay.width {
+
+        for brick in progress.cargo {
+            let shape = brick.definition.rotations[brick.rotation]
+            let origin = brick.anchor - shape.anchorOffset
+            let piece = BrickShapeView(shape: shape, color: UIColor(brick.definition.color),
+                                       cellSize: cellSize, selected: brick.id == selectedID)
+            piece.frame.origin = CGPoint(x: CGFloat(origin.x) * cellSize,
+                                         y: CGFloat(rows - origin.y - shape.height) * cellSize)
+            grid.addSubview(piece)
+        }
+        for y in (0..<rows).reversed() {
+            for x in 0..<columns {
                 let cell = CargoCell(x: x, y: y)
                 let brick = bay.occupancy[cell]
+                guard brick != nil || (x < bay.width && y < bay.height) else { continue }
                 let valid = placement.map { $0.bay.permits($0.definition, rotation: $0.rotation, at: cell) } ?? false
                 let tile = UIButton(type: .system)
-                tile.widthAnchor.constraint(equalToConstant: 44).isActive = true
-                tile.heightAnchor.constraint(equalToConstant: 44).isActive = true
-                tile.layer.cornerRadius = 3
-                let base = brick.flatMap { cargoColors[$0.id] }
-                tile.backgroundColor = base?.withAlphaComponent(0.67) ?? UIColor.white.withAlphaComponent(0.09)
-                if let brick, brick.anchor == cell {
-                    tile.setTitle(String(brick.definition.name.prefix(2)), for: .normal)
-                    tile.setTitleColor(.white, for: .normal)
-                    tile.titleLabel?.font = .monospacedSystemFont(ofSize: 12, weight: .semibold)
+                tile.frame = cargoCellFrame(cell, rows: rows, cellSize: cellSize)
+                if brick == nil {
+                    tile.backgroundColor = UIColor.white.withAlphaComponent(0.11)
+                    tile.layer.borderWidth = 0.5
+                    tile.layer.borderColor = UIColor.black.cgColor
                 }
-                let isSelected = brick.map { $0.id == selectedID } ?? false
-                tile.layer.borderWidth = valid || isSelected ? 2 : 0
-                tile.layer.borderColor = (valid ? UIColor.systemTeal : .white).cgColor
+                if valid {
+                    tile.addSubview(anchorMarker(in: tile.bounds))
+                } else if let brick, brick.anchor == cell {
+                    tile.setTitle(String(brick.definition.name.prefix(2)), for: .normal)
+                    tile.setTitleColor(.black, for: .normal)
+                    tile.titleLabel?.font = .monospacedSystemFont(ofSize: 9, weight: .bold)
+                }
                 let name = brick?.definition.name ?? "Empty"
                 tile.accessibilityLabel = "\(name), column \(x + 1), row \(y + 1)"
                 tile.accessibilityHint = valid ? "Places the selected brick" : nil
                 tile.addAction(UIAction { [weak scene] _ in scene?.tapCargoCell(cell, brick: brick?.id) }, for: .touchUpInside)
-                row.addArrangedSubview(tile)
+                grid.addSubview(tile)
             }
         }
         scroll.contentOffset.x = horizontalOffset
         gridScroll = scroll
     }
 
-    private func describe(_ definition: BrickDefinition, rotation: Int, scene: GameScene) {
-        let shape = definition.rotations[rotation]
-        addText("\(definition.name) · \(Self.size(shape.width, shape.height))", title: true)
-        let range = scene.reachableBodies.contains(definition.destination) ? "" : " · Out of radar range"
-        let payout = scene.progress.reward(for: definition)
-        addText("Deliver to \(definition.destination) for \(payout)\(range)")
-        if payout > definition.baseReward { addText("Includes the first-delivery bonus", color: .systemTeal) }
-        if let rule = definition.ruleDescription { addText(rule) }
+    private func addBrickHeader(_ definition: BrickDefinition, scene: GameScene, trailing: [UIView] = []) {
+        let name = UILabel()
+        name.text = definition.name
+        name.font = .boldSystemFont(ofSize: 19)
+        name.textColor = UIColor(definition.color)
+        name.numberOfLines = 0
+
+        var controls: [UIView] = [name]
+        let rotations = definition.rotations.count
+        if rotations > 1 {
+            controls.append(iconButton("rotate.right", label: "Rotate brick") { [weak scene] in
+                scene?.rotateCargo(count: rotations)
+            })
+        }
+        let header = UIStackView(arrangedSubviews: controls + trailing)
+        header.alignment = .center
+        stack.addArrangedSubview(header)
     }
 
-    private func footprint(_ shape: CargoShape) -> UIView {
-        let column = UIStackView()
+    private func iconButton(_ symbol: String, label: String, tint: UIColor = .white,
+                            action: @escaping () -> Void) -> UIButton {
+        let button = UIButton(type: .system)
+        button.setImage(UIImage(systemName: symbol), for: .normal)
+        button.tintColor = tint
+        button.accessibilityLabel = label
+        button.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        button.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        button.addAction(UIAction { _ in action() }, for: .touchUpInside)
+        return button
+    }
+
+    private func footprint(_ definition: BrickDefinition, rotation: Int) -> UIView {
+        let shape = definition.rotations[rotation]
+        let cellSize: CGFloat = 14
+        let piece = BrickShapeView(shape: shape, color: UIColor(definition.color), cellSize: cellSize)
+        piece.translatesAutoresizingMaskIntoConstraints = false
+        piece.widthAnchor.constraint(equalToConstant: piece.bounds.width).isActive = true
+        piece.heightAnchor.constraint(equalToConstant: piece.bounds.height).isActive = true
+        piece.addSubview(anchorMarker(in: cargoCellFrame(shape.anchorOffset, rows: shape.height, cellSize: cellSize)))
+        piece.isAccessibilityElement = true
+        piece.accessibilityLabel = "\(definition.name) shape"
+        let column = UIStackView(arrangedSubviews: [piece])
         column.axis = .vertical
         column.alignment = .center
-        column.spacing = 2
-        column.accessibilityLabel = "Brick shape"
-        for y in (0..<shape.height).reversed() {
-            let row = UIStackView()
-            row.spacing = 2
-            for x in 0..<shape.width {
-                let cell = CargoCell(x: x, y: y)
-                let square = UIView()
-                square.backgroundColor = shape.cells.contains(cell) ? .systemTeal : .clear
-                if cell == shape.anchorOffset { square.backgroundColor = .white }
-                square.widthAnchor.constraint(equalToConstant: 14).isActive = true
-                square.heightAnchor.constraint(equalToConstant: 14).isActive = true
-                row.addArrangedSubview(square)
-            }
-            column.addArrangedSubview(row)
-        }
         return column
     }
 
-    static func size(_ width: Int, _ height: Int) -> String {
-        "\((Double(width) / 2).formatted()) × \((Double(height) / 2).formatted())"
+    private func anchorMarker(in cell: CGRect) -> UIView {
+        let marker = UIView(frame: CGRect(x: cell.midX - 4, y: cell.midY - 4, width: 8, height: 8))
+        marker.backgroundColor = .white
+        marker.layer.cornerRadius = 4
+        marker.layer.borderWidth = 1
+        marker.layer.borderColor = UIColor.darkGray.cgColor
+        marker.isUserInteractionEnabled = false
+        return marker
+    }
+}
+
+private func cargoCellFrame(_ cell: CargoCell, rows: Int, cellSize: CGFloat) -> CGRect {
+    CGRect(x: CGFloat(cell.x) * cellSize, y: CGFloat(rows - 1 - cell.y) * cellSize,
+           width: cellSize, height: cellSize)
+}
+
+private final class BrickShapeView: UIView {
+    private let shape: CargoShape
+    private let color: UIColor
+    private let cellSize: CGFloat
+    private let selected: Bool
+
+    init(shape: CargoShape, color: UIColor, cellSize: CGFloat, selected: Bool = false) {
+        self.shape = shape
+        self.color = color
+        self.cellSize = cellSize
+        self.selected = selected
+        super.init(frame: CGRect(x: 0, y: 0, width: CGFloat(shape.width) * cellSize,
+                                 height: CGFloat(shape.height) * cellSize))
+        isOpaque = false
+        isUserInteractionEnabled = false
+        backgroundColor = .clear
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func draw(_ rect: CGRect) {
+        guard let context = UIGraphicsGetCurrentContext() else { return }
+        context.setFillColor(color.cgColor)
+        context.setShouldAntialias(false)
+        for cell in shape.cells {
+            context.fill(cargoCellFrame(cell, rows: shape.height, cellSize: cellSize))
+        }
+        context.setShouldAntialias(true)
+        context.setStrokeColor((selected ? UIColor.white : UIColor.black.withAlphaComponent(0.65)).cgColor)
+        context.setLineWidth(selected ? 3 : 1.5)
+        context.setLineCap(.square)
+        for cell in shape.cells {
+            let frame = cargoCellFrame(cell, rows: shape.height, cellSize: cellSize)
+            for offset in CargoCell.edgeOffsets where !shape.cells.contains(cell + offset) {
+                if offset.x != 0 {
+                    let x = offset.x > 0 ? frame.maxX : frame.minX
+                    context.move(to: CGPoint(x: x, y: frame.minY))
+                    context.addLine(to: CGPoint(x: x, y: frame.maxY))
+                } else {
+                    let y = offset.y > 0 ? frame.minY : frame.maxY
+                    context.move(to: CGPoint(x: frame.minX, y: y))
+                    context.addLine(to: CGPoint(x: frame.maxX, y: y))
+                }
+            }
+        }
+        context.strokePath()
     }
 }

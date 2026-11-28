@@ -51,8 +51,8 @@ struct CargoBay {
     let occupancy: [CargoCell: CargoBrick]
 
     init(level: Int, bricks: [CargoBrick] = [], excluding id: UUID? = nil) {
-        width = 4 + 2 * level
-        height = 6 + 2 * level
+        width = 4 + level
+        height = 6 + level
         occupancy = Dictionary(uniqueKeysWithValues: bricks.filter { $0.id != id }.flatMap { brick in
             brick.occupiedCells.map { ($0, brick) }
         })
