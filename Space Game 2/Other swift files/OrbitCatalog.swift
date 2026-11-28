@@ -47,6 +47,9 @@ enum OrbitCatalog {
         let type: String
         let color: Int
 
+        var system: String { orbit.parent ?? name }
+        var isLandable: Bool { type == "Moon" || type == "Rocky Planet" }
+
         fileprivate let orbit: Orbit
 
         fileprivate init(_ name: String, _ radius: Double, _ type: String, _ color: Int, _ orbit: Orbit) {
@@ -67,7 +70,6 @@ enum OrbitCatalog {
     fileprivate enum Orbit {
         case fixed(SpacePoint)
         case solar(Elements, rates: Elements, correction: AnomalyCorrection? = nil)
-        case minor(Elements, period: Double)
         case moon(parent: String, period: Double, cosine: SpacePoint, sine: SpacePoint)
         case satellite(parent: String, radius: Double, period: Double, inclination: Double, phase: Double)
 
@@ -82,7 +84,7 @@ enum OrbitCatalog {
             switch self {
             case .fixed: return nil
             case let .solar(_, rates, _): return 360 * 36_525 / abs(rates.longitude - rates.perihelion)
-            case let .minor(_, period), let .moon(_, period, _, _), let .satellite(_, _, period, _, _): return period
+            case let .moon(_, period, _, _), let .satellite(_, _, period, _, _): return period
             }
         }
 
@@ -95,8 +97,6 @@ enum OrbitCatalog {
                 let t = (day - 10_957.5) / 36_525 // Julian centuries from J2000
                 let elements = epoch.advanced(by: rates, centuries: t)
                 return elements.position(meanAnomaly: elements.longitude - elements.perihelion + (correction?.degrees(at: t) ?? 0))
-            case let .minor(elements, period):
-                return elements.position(meanAnomaly: elements.longitude - elements.perihelion + daysFrom2022 / period * 360)
             case let .moon(_, period, cosine, sine):
                 let phase = daysFrom2022.truncatingRemainder(dividingBy: period) / period * 2 * .pi
                 return cosine * cos(phase) + sine * sin(phase)
@@ -187,12 +187,12 @@ enum OrbitCatalog {
             let parent = destination.orbit.parent.map { centers[$0]! } ?? .zero
             centers[destination.name] = parent + destination.orbit.position(on: Double(day))
         }
-        // The heliocentric elements for these pairs describe their barycenters.
-        for (parent, moon, massFraction) in [("Earth", "The Moon", 0.01215), ("Pluto", "Charon", 0.10854)] {
-            let offset = (centers[moon]! - centers[parent]!) * massFraction
-            centers[parent] = centers[parent]! - offset
-            centers[moon] = centers[moon]! - offset
-        }
+        // Earth's heliocentric elements describe the Earth–Moon barycenter.
+        let earth = centers["Earth"]!
+        let moon = centers["The Moon"]!
+        let offset = (moon - earth) * 0.01215
+        centers["Earth"] = earth - offset
+        centers["The Moon"] = moon - offset
         return centers
     }
 
@@ -218,22 +218,22 @@ enum OrbitCatalog {
     }
 
     // Keep the parent before its satellites. The large planets use JPL Tables 2a/2b (3000 BC–3000 AD).
-    // The dwarf planets, Vesta and moon ellipses derive from the historical Horizons vectors.
+    // The moon ellipses derive from the historical Horizons vectors.
     // https://ssd.jpl.nasa.gov/planets/approx_pos.html
     static let destinations: [Destination] = [
         Destination("The Sun", 696340, "Star", 0xffdc66, .fixed(.zero)),
-        Destination("Mercury", 2439.7, "Planet", 0xc0c0c0,
+        Destination("Mercury", 2439.7, "Rocky Planet", 0xc0c0c0,
                     .solar(Elements(0.38709843, 0.20563661, 7.00559432, 252.25166724, 77.45771895, 48.33961819),
                            rates: Elements(0, 0.00002123, -0.00590158, 149472.67486623, 0.15940013, -0.12214182))),
-        Destination("Venus", 6051.8, "Planet", 0xffc649,
+        Destination("Venus", 6051.8, "Rocky Planet", 0xffc649,
                     .solar(Elements(0.72332102, 0.00676399, 3.39777545, 181.97970850, 131.76755713, 76.67261496),
                            rates: Elements(-0.00000026, -0.00005107, 0.00043494, 58517.81560260, 0.05679648, -0.27274174))),
-        Destination("Earth", 6371, "Planet", 0x6b93d6,
+        Destination("Earth", 6371, "Rocky Planet", 0x6b93d6,
                     .solar(Elements(1.00000018, 0.01673163, -0.00054346, 100.46691572, 102.93005885, -5.11260389),
                            rates: Elements(-0.00000003, -0.00003661, -0.01337178, 35999.37306329, 0.31795260, -0.24123856))),
         Destination("The Moon", 1737.4, "Moon", 0xadadad,
                     .moon(parent: "Earth", period: 27.3217430, cosine: SpacePoint(-86527, -373554, -6822), sine: SpacePoint(372626, -86269, -29591))),
-        Destination("Mars", 3389.5, "Planet", 0xcd5c5c,
+        Destination("Mars", 3389.5, "Rocky Planet", 0xcd5c5c,
                     .solar(Elements(1.52371243, 0.09336511, 1.85181869, -4.56813164, -23.91744784, 49.71320984),
                            rates: Elements(0.00000097, 0.00009149, -0.00724757, 19140.29934243, 0.45223625, -0.26852431))),
         Destination("Phobos", 11.267, "Moon", 0xc0c0c0,
@@ -289,77 +289,11 @@ enum OrbitCatalog {
                            rates: Elements(0.00006447, 0.00000818, 0.00022400, 218.46515314, 0.01009938, -0.00606302),
                            correction: AnomalyCorrection(-0.00041348, 0.68346318, -0.10162547, 7.67025))),
         Destination("Triton", 1353.4, "Moon", 0xc0c0c0,
-                    .moon(parent: "Neptune", period: 5.876854, cosine: SpacePoint(290619, 195380, -56723), sine: SpacePoint(90784, -213056, -268737))),
-        Destination("Ceres", 473, "Dwarf Planet", 0x9ca3af,
-                    .minor(Elements(2.766000912, 0.078486786, 10.5877605, 80.9949620, 153.9135003, 80.2685577), period: 1680.2616)),
-        Destination("Vesta", 262.7, "Asteroid", 0xb0aaa5,
-                    .minor(Elements(2.361260195, 0.088232152, 7.1417088, 256.4931160, 254.8914320, 103.8039548), period: 1325.3000)),
-        Destination("Pluto", 1188.3, "Dwarf Planet", 0xa0522d,
-                    .minor(Elements(39.744330756, 0.249934799, 17.1108264, 271.1008258, 225.5196852, 110.3008575), period: 91518.9881)),
-        Destination("Charon", 606, "Moon", 0xc0c0c0,
-                    .moon(parent: "Pluto", period: 6.38723, cosine: SpacePoint(-10938, -15311, -5473), sine: SpacePoint(-9370, 544, 17203))),
-        Destination("Makemake", 715, "Dwarf Planet", 0xd4a373,
-                    .minor(Elements(45.280224308, 0.165351954, 29.0013476, 181.6347868, 14.6579406, 79.4820296), period: 111291.3169)),
-        Destination("Gonggong", 615, "Dwarf Planet", 0x7b5cff,
-                    .minor(Elements(67.430546941, 0.497924283, 30.6048644, -67.9820146, -175.6118783, -23.1402607), period: 202247.6343)),
-        Destination("Sedna", 500, "Dwarf Planet", 0x8b0000,
-                    .minor(Elements(510.414082081, 0.850406595, 11.9311842, 93.5862890, 95.2605734, 144.2116106), period: 4211942.1600)),
-        Destination("Haumea", 780, "Dwarf Planet", 0xcfa891,
-                    .minor(Elements(42.995956775, 0.198861667, 28.2125163, -139.3384492, 1.8126317, 122.1294875), period: 102976.9094)),
-        Destination("Eris", 1163, "Dwarf Planet", 0xd9dde5,
-                    .minor(Elements(68.061671934, 0.432614879, 43.8493834, 34.7799014, 187.3393314, 36.0329839), period: 205093.7127)),
-        Destination("Quaoar", 555, "Dwarf Planet", 0xb89478,
-                    .minor(Elements(43.554053822, 0.041401733, 7.9909801, -80.2723213, -18.2780479, -170.9407335), period: 104988.3963)),
-        Destination("Gǃkúnǁʼhòmdímà", 300, "Dwarf Planet", 0xbfd1df,
-                    .minor(Elements(73.384035343, 0.487499244, 23.3867750, 103.4093986, 117.2325803, 131.0540393), period: 229615.2938)),
-        // The fictional destination keeps its counter-Earth phase and 100 AU orbit from the local catalog.
-        Destination("Brick World", 6371, "Brick World", 0xb55239,
-                    .solar(Elements(100, 0.01671022, 0, 280.46435, 102.94719, 0),
-                           rates: Elements(0, 0, 0, 35999.37244981, 0, 0))),
-        Destination("Proxima Centauri", 107280, "Star", 0xffcccc,
-                    .fixed(starPosition(raHours: 14, raMinutes: 29, raSeconds: 42.95, decDegrees: -62, decMinutes: 40, decSeconds: 46.1, distanceLightYears: 4.2465))),
-        Destination("Alpha Centauri A", 854190, "Star", 0xfff5e0,
-                    .fixed(starPosition(raHours: 14, raMinutes: 39, raSeconds: 36.49, decDegrees: -60, decMinutes: 50, decSeconds: 2.3, distanceLightYears: 4.37))),
-        Destination("Alpha Centauri B", 602050, "Star", 0xffd699,
-                    .fixed(starPosition(raHours: 14, raMinutes: 39, raSeconds: 35.06, decDegrees: -60, decMinutes: 50, decSeconds: 13.8, distanceLightYears: 4.37))),
-        Destination("Barnard's Star", 136150, "Star", 0xffb3b3,
-                    .fixed(starPosition(raHours: 17, raMinutes: 57, raSeconds: 48.5, decDegrees: 4, decMinutes: 41, decSeconds: 36.2, distanceLightYears: 5.96))),
-        Destination("Wolf 359", 111410, "Star", 0xff9999,
-                    .fixed(starPosition(raHours: 10, raMinutes: 56, raSeconds: 29.2, decDegrees: 7, decMinutes: 0, decSeconds: 52.8, distanceLightYears: 7.86))),
-        Destination("Lalande 21185", 264690, "Star", 0xffb3b3,
-                    .fixed(starPosition(raHours: 11, raMinutes: 3, raSeconds: 20.2, decDegrees: 35, decMinutes: 58, decSeconds: 11.5, distanceLightYears: 8.31))),
-        Destination("Sirius", 1189340, "Star", 0xa8c8ff,
-                    .fixed(starPosition(raHours: 6, raMinutes: 45, raSeconds: 8.9, decDegrees: -16, decMinutes: 42, decSeconds: 58.0, distanceLightYears: 8.6))),
-        Destination("Ross 154", 146430, "Star", 0xffb3b3,
-                    .fixed(starPosition(raHours: 18, raMinutes: 49, raSeconds: 49.4, decDegrees: -23, decMinutes: 50, decSeconds: 10.4, distanceLightYears: 9.69))),
-        Destination("Ross 248", 111410, "Star", 0xff9999,
-                    .fixed(starPosition(raHours: 23, raMinutes: 41, raSeconds: 54.7, decDegrees: 44, decMinutes: 10, decSeconds: 30.3, distanceLightYears: 10.3))),
-        Destination("Gliese 65 A (BL Ceti)", 100490, "Star", 0xff8080,
-                    .fixed(gliese65 - SpacePoint(2.725 * AU, 0, 0))),
-        Destination("Gliese 65 B (UV Ceti)", 100490, "Star", 0xff8080,
-                    .fixed(gliese65 + SpacePoint(2.725 * AU, 0, 0))),
-        // V616 Monocerotis J2000 coordinates and parallax from SIMBAD.
-        Destination("A0620-00", 20, "Black Hole", 0xc6b4e4,
-                    .fixed(starPosition(raHours: 6, raMinutes: 22, raSeconds: 44.54, decDegrees: -0.345636,
-                                        decMinutes: 0, decSeconds: 0, distanceLightYears: 4_680)))
+                    .moon(parent: "Neptune", period: 5.876854, cosine: SpacePoint(290619, 195380, -56723), sine: SpacePoint(90784, -213056, -268737)))
     ]
 
-    private static let gliese65 = starPosition(raHours: 1, raMinutes: 39, raSeconds: 1.3, decDegrees: -17,
-                                               decMinutes: 57, decSeconds: 1.8, distanceLightYears: 8.73)
-
-    private static func starPosition(raHours: Double, raMinutes: Double, raSeconds: Double, decDegrees: Double,
-                                     decMinutes: Double, decSeconds: Double, distanceLightYears: Double) -> SpacePoint {
-        let rightAscension = (15 * (raHours + raMinutes / 60 + raSeconds / 3_600)).radians
-        let sign = decDegrees < 0 ? -1.0 : 1.0
-        let declination = (sign * (abs(decDegrees) + decMinutes / 60 + decSeconds / 3_600)).radians
-        let distance = distanceLightYears * 9.460730472581e12
-        let obliquity = 23.43928.radians
-        let y = cos(declination) * sin(rightAscension)
-        let z = sin(declination)
-        return SpacePoint(distance * cos(declination) * cos(rightAscension),
-                          distance * (y * cos(obliquity) + z * sin(obliquity)),
-                          distance * (z * cos(obliquity) - y * sin(obliquity)))
-    }
+    static let landableDestinations = destinations.filter(\.isLandable)
+    static let byName = Dictionary(uniqueKeysWithValues: destinations.map { ($0.name, $0) })
 }
 
 private extension Double {

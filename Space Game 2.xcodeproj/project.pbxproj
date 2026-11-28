@@ -21,6 +21,9 @@
 		03658986AB4E4449A4F2AC12 /* GameProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8318F364F17B49B7A5D3515B /* GameProgress.swift */; };
 		21B65873B43B4320B7E9D380 /* MapCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C2EF98A963140DA8E103963 /* MapCamera.swift */; };
 		8E40FDB4A7954A3AAC68B6C2 /* OrbitTrailLayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E4978BE09B7433BA52FD151 /* OrbitTrailLayer.swift */; };
+		97CFB5143DF548B1A4200001 /* BrickCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97CFB5143DF548B1A4100001 /* BrickCatalog.swift */; };
+		97CFB5143DF548B1A4200002 /* CargoBay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97CFB5143DF548B1A4100002 /* CargoBay.swift */; };
+		97CFB5143DF548B1A4200003 /* CargoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97CFB5143DF548B1A4100003 /* CargoView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -40,6 +43,9 @@
 		8318F364F17B49B7A5D3515B /* GameProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameProgress.swift; sourceTree = "<group>"; };
 		1C2EF98A963140DA8E103963 /* MapCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapCamera.swift; sourceTree = "<group>"; };
 		5E4978BE09B7433BA52FD151 /* OrbitTrailLayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitTrailLayer.swift; sourceTree = "<group>"; };
+		97CFB5143DF548B1A4100001 /* BrickCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrickCatalog.swift; sourceTree = "<group>"; };
+		97CFB5143DF548B1A4100002 /* CargoBay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CargoBay.swift; sourceTree = "<group>"; };
+		97CFB5143DF548B1A4100003 /* CargoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CargoView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -65,6 +71,7 @@
 		4E294709225FA50100CF996B /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				97CFB5143DF548B1A4100003 /* CargoView.swift */,
 				4E294707225EC24D00CF996B /* ConsoleView.swift */,
 			);
 			path = Views;
@@ -90,6 +97,8 @@
 			isa = PBXGroup;
 			children = (
 				4ECFDEE422447B2E002457BC /* AppDelegate.swift */,
+				97CFB5143DF548B1A4100001 /* BrickCatalog.swift */,
+				97CFB5143DF548B1A4100002 /* CargoBay.swift */,
 				A381FFA906B04A2E966D5782 /* OrbitCatalog.swift */,
 				8318F364F17B49B7A5D3515B /* GameProgress.swift */,
 				1C2EF98A963140DA8E103963 /* MapCamera.swift */,
@@ -210,6 +219,9 @@
 				4E10BFDF22624761009255A1 /* PlanetLabel.swift in Sources */,
 				4E0B8FC322456AF5006402FA /* Planet.swift in Sources */,
 				4E294706225BD45800CF996B /* Extensions.swift in Sources */,
+				97CFB5143DF548B1A4200001 /* BrickCatalog.swift in Sources */,
+				97CFB5143DF548B1A4200002 /* CargoBay.swift in Sources */,
+				97CFB5143DF548B1A4200003 /* CargoView.swift in Sources */,
 				4E294708225EC24D00CF996B /* ConsoleView.swift in Sources */,
 				4ECFDEED22447B2E002457BC /* GameViewController.swift in Sources */,
 				4ECFDEE522447B2E002457BC /* AppDelegate.swift in Sources */,

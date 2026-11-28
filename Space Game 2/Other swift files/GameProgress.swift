@@ -1,8 +1,6 @@
 import Foundation
 
 struct Flight: Codable {
-    static let boostInterval: TimeInterval = 12 * 60 * 60
-
     let destination: String
     let origin: SpacePoint
     let departure: String?
@@ -11,7 +9,7 @@ struct Flight: Codable {
     var arrivesAt: Date
     var progressAtStart = 0.0
     var speed: Double
-    var nextBoost: Date
+    let departureSystem: String
 
     func fraction(at date: Date) -> Double {
         let duration = arrivesAt.timeIntervalSince(startedAt)
@@ -31,49 +29,247 @@ struct Flight: Codable {
         startedAt = date
         arrivesAt = date.addingTimeInterval(remaining / 2)
         speed *= 2
-        nextBoost = date.addingTimeInterval(Self.boostInterval)
     }
 }
 
-struct GameProgress: Codable {
-    enum Event: Equatable {
-        case boost
-        case arrival
+enum ShipUpgrade: String, CaseIterable, Codable {
+    case cargo, radar, engine
+
+    var maxLevel: Int {
+        switch self {
+        case .cargo: return 5
+        case .radar: return 6
+        case .engine: return 10
+        }
     }
 
-    private static let saveKey = "spaceGame.progress.v1"
+    func price(at level: Int) -> Int? {
+        let prices = [10, 20, 35, 50, 70, 95, 120, 150, 185, 225]
+        return (0..<maxLevel).contains(level) ? prices[level] : nil
+    }
+}
+
+enum Radar {
+    static let ranges = [500_000, 1.3 * AU, 2.3 * AU, 5.8 * AU, 10.5 * AU, 20.5 * AU, 31 * AU]
+
+    static func reachable(level: Int, from point: SpacePoint, system: String,
+                          centers: [String: SpacePoint]) -> Set<String> {
+        let distances = OrbitCatalog.destinations.compactMap { body -> (OrbitCatalog.Destination, Double)? in
+            guard let center = centers[body.name] else { return nil }
+            return (body, max(0, (center - point).length - body.radius))
+        }
+        var range = ranges[level]
+        if level == 1, let nearest = distances.filter({
+            $0.0.type == "Rocky Planet" && $0.0.name != system
+        }).map({ $0.1 }).min(), nearest > range {
+            range = nearest * 1.05
+        }
+        return Set(distances.filter { $0.1 <= range }.map { $0.0.name })
+    }
+}
+
+struct DailyCargoOffer: Codable {
+    let day: Int
+    private(set) var id = UUID()
+    private(set) var destination: String
+    private(set) var rerollsUsed = 0
+    private(set) var claimed = false
+    private var offeredTypes: Set<String>
+    private var firstRejectedUnplaceable = false
+    private var fitAwareFinalDraw: Bool?
+
+    init(day: Int, destination: String) {
+        self.day = day
+        self.destination = destination
+        offeredTypes = [destination]
+    }
+
+    mutating func reroll<R: RandomNumberGenerator>(candidates: [BrickDefinition], bay: CargoBay,
+                                                   random: inout R) -> Bool {
+        guard !claimed, rerollsUsed < 2, let current = BrickCatalog.byDestination[destination] else { return false }
+        if rerollsUsed == 1, fitAwareFinalDraw == nil {
+            fitAwareFinalDraw = firstRejectedUnplaceable && !bay.canFit(current) && Bool.random(using: &random)
+        }
+        let alternatives = candidates.filter { $0.destination != destination }
+        let pool = fitAwareFinalDraw == true ? alternatives.filter { bay.canFit($0) } : alternatives
+        let unseen = pool.filter { !offeredTypes.contains($0.destination) }
+        guard let next = (unseen.isEmpty ? pool : unseen).randomElement(using: &random) else { return false }
+        if rerollsUsed == 0 { firstRejectedUnplaceable = !bay.canFit(current) }
+        destination = next.destination
+        id = UUID()
+        offeredTypes.insert(destination)
+        rerollsUsed += 1
+        return true
+    }
+
+    mutating func markClaimed() { claimed = true }
+}
+
+struct GameProgress: Codable {
+    private static let saveKey = "spaceGame.brickDelivery.v1"
 
     private(set) var dockedAt = OrbitCatalog.startingDestination
     private(set) var dockDirection = SpacePoint(0, 1, 0)
     private(set) var visited: Set<String> = [OrbitCatalog.startingDestination]
     private(set) var flight: Flight?
+    private(set) var balance = 0
+    private(set) var cargo: [CargoBrick] = []
+    private var upgrades: [ShipUpgrade: Int] = [:]
+    private var deliveries: [String: Int] = [:]
+    private var latestCargoDay: Int?
+    private var boostUsedThrough: Int?
+    private var dailyOffer: DailyCargoOffer?
 
+    var departureSystem: String {
+        flight?.departureSystem ?? OrbitCatalog.byName[dockedAt]?.system ?? dockedAt
+    }
+
+    func level(_ upgrade: ShipUpgrade) -> Int { upgrades[upgrade, default: 0] }
+    static func engineSpeed(level: Int) -> Double { 50_000 * pow(1.5, Double(level)) }
+    var departureSpeed: Double { Self.engineSpeed(level: level(.engine)) }
+    var bay: CargoBay { CargoBay(level: level(.cargo), bricks: cargo) }
+
+    @discardableResult
     mutating func setCourse(to destination: String, from position: SpacePoint, centers: [String: SpacePoint],
-                            surfaceDistance: Double, speed: Double, at date: Date) {
+                            surfaceDistance: Double, at date: Date) -> Bool {
+        guard OrbitCatalog.byName[destination]?.isLandable == true,
+              destination != flight?.destination, flight != nil || destination != dockedAt else { return false }
         let departure = flight == nil ? dockedAt : nil
+        let system = departureSystem
+        let speed = departureSpeed
         flight = Flight(destination: destination, origin: position, departure: departure,
                         departureCenter: departure.flatMap { centers[$0] }, startedAt: date,
                         arrivesAt: date.addingTimeInterval(max(1, surfaceDistance / speed * 3_600)),
-                        speed: speed, nextBoost: date.addingTimeInterval(Flight.boostInterval))
+                        speed: speed, departureSystem: system)
+        markBoostDay(OrbitCatalog.day(containing: date))
+        return true
     }
 
-    mutating func advance(to date: Date, centers: [String: SpacePoint]) -> Event? {
-        guard var flight, let center = centers[flight.destination] else { return nil }
-        if date >= flight.arrivesAt {
-            let difference = flight.origin(relativeTo: centers) - center
-            let magnitude = difference.length
-            dockDirection = magnitude > 0 ? difference / magnitude : SpacePoint(0, 1, 0)
-            dockedAt = flight.destination
-            visited.insert(dockedAt)
-            self.flight = nil
-            return .arrival
-        }
-        if date >= flight.nextBoost {
-            flight.boost(at: date)
-            self.flight = flight
-            return .boost
-        }
-        return nil
+    @discardableResult
+    mutating func advance(to date: Date, centers: [String: SpacePoint]) -> Bool {
+        guard let flight, date >= flight.arrivesAt, let center = centers[flight.destination] else { return false }
+        let difference = flight.origin(relativeTo: centers) - center
+        let magnitude = difference.length
+        dockDirection = magnitude > 0 ? difference / magnitude : SpacePoint(0, 1, 0)
+        dockedAt = flight.destination
+        visited.insert(dockedAt)
+        self.flight = nil
+        markBoostDay(OrbitCatalog.day(containing: flight.arrivesAt))
+        return true
+    }
+
+    func canBoost(at date: Date) -> Bool {
+        guard let flight, flight.startedAt <= date, date < flight.arrivesAt else { return false }
+        return OrbitCatalog.day(containing: date) > (boostUsedThrough ?? Int.min)
+    }
+
+    func nextBoostBoundary(after date: Date) -> Date {
+        let calendar = Calendar.autoupdatingCurrent
+        let currentDay = OrbitCatalog.day(containing: date)
+        let days = max(currentDay, boostUsedThrough ?? currentDay) - currentDay + 1
+        return calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: date)) ?? date
+    }
+
+    mutating func claimBoost(at date: Date) -> Bool {
+        guard canBoost(at: date) else { return false }
+        flight?.boost(at: date)
+        markBoostDay(OrbitCatalog.day(containing: date))
+        return true
+    }
+
+    private mutating func markBoostDay(_ day: Int) {
+        boostUsedThrough = max(day, boostUsedThrough ?? day)
+    }
+
+    func offer(on day: Int) -> DailyCargoOffer? {
+        guard dailyOffer?.day == day, latestCargoDay == day else { return nil }
+        return dailyOffer
+    }
+
+    func canCollect(at date: Date) -> Bool {
+        let day = OrbitCatalog.day(containing: date)
+        guard let flight, flight.startedAt <= date, date < flight.arrivesAt,
+              day >= (latestCargoDay ?? day) else { return false }
+        return offer(on: day)?.claimed != true
+    }
+
+    @discardableResult
+    mutating func observeCargoDay(_ day: Int) -> Bool {
+        guard day > (latestCargoDay ?? Int.min) else { return false }
+        latestCargoDay = day
+        dailyOffer = nil
+        return true
+    }
+
+    private func eligibleBricks(in reachable: Set<String>) -> [BrickDefinition] {
+        let emptyBay = CargoBay(level: level(.cargo))
+        return BrickCatalog.bricks.filter { reachable.contains($0.destination) && emptyBay.canFit($0) }
+    }
+
+    @discardableResult
+    mutating func drawOffer<R: RandomNumberGenerator>(at date: Date, reachable: Set<String>, random: inout R) -> Bool {
+        let day = OrbitCatalog.day(containing: date)
+        guard canCollect(at: date), offer(on: day) == nil else { return false }
+        observeCargoDay(day)
+        guard let brick = eligibleBricks(in: reachable).randomElement(using: &random) else { return false }
+        dailyOffer = DailyCargoOffer(day: day, destination: brick.destination)
+        return true
+    }
+
+    @discardableResult
+    mutating func rerollOffer<R: RandomNumberGenerator>(id: UUID, at date: Date, reachable: Set<String>,
+                                                        random: inout R) -> Bool {
+        guard canCollect(at: date), offer(on: OrbitCatalog.day(containing: date))?.id == id else { return false }
+        let candidates = eligibleBricks(in: reachable)
+        let currentBay = bay
+        return dailyOffer?.reroll(candidates: candidates, bay: currentBay, random: &random) == true
+    }
+
+    mutating func loadBrick(offerID: UUID, rotation: Int, anchor: CargoCell, at date: Date) -> Bool {
+        guard canCollect(at: date), let offer = offer(on: OrbitCatalog.day(containing: date)),
+              offer.id == offerID, let definition = BrickCatalog.byDestination[offer.destination],
+              bay.permits(definition, rotation: rotation, at: anchor) else { return false }
+        cargo.append(CargoBrick(destination: offer.destination, anchor: anchor, rotation: rotation))
+        dailyOffer?.markClaimed()
+        return true
+    }
+
+    mutating func moveBrick(id: UUID, rotation: Int, anchor: CargoCell) -> Bool {
+        guard let index = cargo.firstIndex(where: { $0.id == id }),
+              CargoBay(level: level(.cargo), bricks: cargo, excluding: id)
+                .permits(cargo[index].definition, rotation: rotation, at: anchor) else { return false }
+        cargo[index].anchor = anchor
+        cargo[index].rotation = rotation
+        return true
+    }
+
+    @discardableResult
+    mutating func discardBrick(id: UUID) -> Bool {
+        guard let index = cargo.firstIndex(where: { $0.id == id }) else { return false }
+        cargo.remove(at: index)
+        return true
+    }
+
+    func reward(for brick: BrickDefinition) -> Int {
+        brick.reward(after: deliveries[brick.destination, default: 0])
+    }
+
+    mutating func deliverBrick(id: UUID) -> Int? {
+        guard flight == nil,
+              let index = cargo.firstIndex(where: { $0.id == id && $0.destination == dockedAt }) else { return nil }
+        let brick = cargo.remove(at: index)
+        let payout = reward(for: brick.definition)
+        balance += payout
+        deliveries[brick.destination, default: 0] += 1
+        return payout
+    }
+
+    mutating func purchase(_ upgrade: ShipUpgrade, expectedLevel: Int) -> Bool {
+        guard level(upgrade) == expectedLevel, let cost = upgrade.price(at: expectedLevel),
+              balance >= cost else { return false }
+        balance -= cost
+        upgrades[upgrade] = expectedLevel + 1
+        return true
     }
 
     func save(in defaults: UserDefaults = .standard) {
@@ -83,51 +279,8 @@ struct GameProgress: Codable {
     }
 
     static func load(from defaults: UserDefaults = .standard) -> Self {
-        if let data = defaults.data(forKey: saveKey),
-           let progress = try? JSONDecoder().decode(Self.self, from: data),
-           isDestination(progress.dockedAt),
-           progress.flight.map({ isDestination($0.destination) }) ?? true {
-            return progress
-        }
-
-        // Import on-device saves from the earlier offline build.
-        var progress = Self()
-        if let visited = defaults.dictionary(forKey: "offline.traveledTo") as? [String: Bool] {
-            progress.visited.formUnion(visited.filter { $0.value }.map { canonicalName($0.key) }.filter(isDestination))
-        }
-        if let record = defaults.dictionary(forKey: "offline.position") {
-            if let name = record["currentPlanet"] as? String, isDestination(canonicalName(name)) {
-                progress.dockedAt = canonicalName(name)
-                progress.visited.insert(progress.dockedAt)
-            }
-            if let name = record["travelingTo"] as? String, isDestination(canonicalName(name)),
-               let x = record["positionX"] as? Double, let y = record["positionY"] as? Double,
-               let speed = record["velocity"] as? Double, speed.isFinite, speed > 0,
-               let timestamp = record["timestamp"] as? Double, let arrival = record["willLandOnPlanetTime"] as? Double,
-               timestamp.isFinite, arrival.isFinite, arrival < Double(Int.max), x.isFinite, y.isFinite {
-                let start = Date(timeIntervalSince1970: timestamp / 1_000)
-                let arrivalDate = Date(timeIntervalSince1970: arrival / 1_000)
-                let boost = (record["nextSpeedBoostTime"] as? Double).flatMap { value in
-                    value.isFinite && value < Double(Int.max) ? Date(timeIntervalSince1970: value / 1_000) : nil
-                }
-                progress.flight = Flight(destination: canonicalName(name), origin: SpacePoint(x / 100, y / 100, 0),
-                                         departure: nil, departureCenter: nil, startedAt: start,
-                                         arrivesAt: arrivalDate, speed: speed,
-                                         nextBoost: boost ?? start.addingTimeInterval(Flight.boostInterval))
-            }
-        }
+        guard let data = defaults.data(forKey: saveKey),
+              let progress = try? JSONDecoder().decode(Self.self, from: data) else { return Self() }
         return progress
-    }
-
-    private static func canonicalName(_ name: String) -> String {
-        switch name {
-        case "2007", "2007 OR10": return "Gonggong"
-        case "Gkúnhòmdímà", "Gǃkúnllʼhòmdímà": return "Gǃkúnǁʼhòmdímà"
-        default: return name
-        }
-    }
-
-    private static func isDestination(_ name: String) -> Bool {
-        OrbitCatalog.destinations.contains { $0.name == name }
     }
 }

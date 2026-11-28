@@ -3,10 +3,9 @@ import UIKit
 import UserNotifications
 
 final class GameScene: SKScene, UIGestureRecognizerDelegate {
-    private enum Panel { case flight, course }
+    enum Panel { case flight, course, cargo, upgrades }
 
     private let notificationCenter = UNUserNotificationCenter.current()
-    private let boostNotification = "Speed Boost"
     private let arrivalNotification = "Landed"
     private var mapCamera = MapCamera()
     private var cameraReturn: (camera: MapCamera, beganAt: TimeInterval)?
@@ -17,25 +16,32 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     private var labels: [PlanetLabel] = []
     private var starfields: [SKSpriteNode] = []
     private let texturedPlanets = ["Earth", "The Moon", "Mars", "The Sun", "Mercury", "Uranus",
-                                   "Neptune", "Saturn", "Jupiter", "Brick World"]
+                                   "Neptune", "Saturn", "Jupiter"]
     private var lastRefresh: TimeInterval = 0
     private var lastFrameTime: TimeInterval?
     private var day: Int?
     private var centers: [String: SpacePoint] = [:]
     private var shipPosition = SpacePoint.zero
     private var shipHeading = SpacePoint(0, 1, 0)
-    private var progress = GameProgress.load()
+    private(set) var progress = GameProgress.load()
+    private(set) var reachableBodies: Set<String> = []
+    private var orbitalTrails: [OrbitCatalog.Trail] = []
+
+    var currentCargoOffer: DailyCargoOffer? {
+        let now = Date()
+        guard progress.canCollect(at: now) else { return nil }
+        return progress.offer(on: OrbitCatalog.day(containing: now))
+    }
 
     private(set) var planetDict: [String: Planet] = [:]
     var currentPlanet: Planet? { progress.flight == nil ? planetDict[progress.dockedAt] : nil }
     var travelingTo: Planet? { progress.flight.flatMap { planetDict[$0.destination] } }
-    var visited: Set<String> { progress.visited }
 
     private var consoleView: ConsoleView!
     private var consoleHeight: NSLayoutConstraint!
     private var consoleBottom: NSLayoutConstraint!
     private let setACourseButton = UIButton(type: .system)
-    private let consoleCourseButton = UIButton(type: .custom)
+    private let flightTap = UITapGestureRecognizer()
     private let cancelButton = UIButton(type: .system)
     let goButton = UIButton(type: .system)
     var planetSelection: Planet?
@@ -69,6 +75,8 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         createStarfield()
         setupControls(in: view)
         refresh(at: Date(), updateStatus: true)
+        notificationCenter.removePendingNotificationRequests(withIdentifiers: ["Speed Boost"])
+        notificationCenter.removeDeliveredNotifications(withIdentifiers: ["Speed Boost"])
         scheduleFlightNotifications()
     }
 
@@ -81,14 +89,16 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         consoleView = ConsoleView(gameScene: self)
         view.addSubview(consoleView)
 
-        consoleCourseButton.translatesAutoresizingMaskIntoConstraints = false
-        consoleCourseButton.accessibilityLabel = "Choose Destination"
-        consoleCourseButton.addTarget(self, action: #selector(buttonPressed), for: .touchUpInside)
-        consoleView.insertSubview(consoleCourseButton, at: 0)
+        flightTap.addTarget(self, action: #selector(tapFlightPanel))
+        flightTap.delegate = self
+        consoleView.flightContent.addGestureRecognizer(flightTap)
 
         let safeArea = view.safeAreaLayoutGuide
         consoleHeight = consoleView.heightAnchor.constraint(equalToConstant: 225)
+        consoleHeight.priority = .defaultHigh
         consoleBottom = consoleView.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor, constant: -25)
+        let preferredWidth = consoleView.widthAnchor.constraint(equalToConstant: 344)
+        preferredWidth.priority = .defaultHigh
 
         setACourseButton.setTitle("Set a Course", for: .normal)
         cancelButton.setTitle("Cancel", for: .normal)
@@ -107,13 +117,11 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         courseTop.priority = .defaultHigh
         NSLayoutConstraint.activate([
             consoleView.centerXAnchor.constraint(equalTo: safeArea.centerXAnchor),
-            consoleView.widthAnchor.constraint(equalToConstant: 300),
+            preferredWidth,
+            consoleView.widthAnchor.constraint(lessThanOrEqualTo: safeArea.widthAnchor, constant: -16),
+            consoleView.topAnchor.constraint(greaterThanOrEqualTo: safeArea.topAnchor, constant: 8),
             consoleHeight,
             consoleBottom,
-            consoleCourseButton.topAnchor.constraint(equalTo: consoleView.topAnchor),
-            consoleCourseButton.leadingAnchor.constraint(equalTo: consoleView.leadingAnchor),
-            consoleCourseButton.trailingAnchor.constraint(equalTo: consoleView.trailingAnchor),
-            consoleCourseButton.bottomAnchor.constraint(equalTo: consoleView.bottomAnchor),
             courseTop,
             setACourseButton.bottomAnchor.constraint(lessThanOrEqualTo: consoleView.topAnchor, constant: -8),
             setACourseButton.centerXAnchor.constraint(equalTo: safeArea.centerXAnchor),
@@ -143,19 +151,26 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
     @objc private func buttonPressed(_ button: UIButton) {
         switch button {
-        case setACourseButton, consoleCourseButton:
-            refresh(at: Date(), updateStatus: true)
-            showPanel(.course)
+        case setACourseButton:
+            let now = Date()
+            let wasFlying = progress.flight != nil
+            refresh(at: now, updateStatus: true)
+            if wasFlying {
+                if progress.canCollect(at: now) { openDailyCargo(at: now) }
+            } else {
+                showPanel(.course)
+            }
         case goButton:
             guard let selected = planetSelection else { return }
             let now = Date()
             refresh(at: now, updateStatus: true)
-            guard selected !== currentPlanet, selected !== travelingTo else { return }
-            progress.setCourse(to: selected.destination.name, from: shipPosition, centers: centers,
-                               surfaceDistance: distance(to: selected), speed: departureSpeed, at: now)
+            guard panel == .course, planetSelection === selected, reachableBodies.contains(selected.destination.name),
+                  progress.setCourse(to: selected.destination.name, from: shipPosition, centers: centers,
+                                     surfaceDistance: distance(to: selected), at: now) else { return }
             progress.save()
             showPanel(.flight)
             refresh(at: now, updateStatus: true)
+            scheduleFlightNotifications()
             notificationCenter.requestAuthorization(options: [.alert, .sound]) { [weak self] granted, _ in
                 guard granted else { return }
                 DispatchQueue.main.async { self?.scheduleFlightNotifications() }
@@ -167,41 +182,66 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         }
     }
 
+    @objc private func tapFlightPanel() {
+        openCourse()
+    }
+
+    @discardableResult
+    func openCourse() -> Bool {
+        guard panel == .flight, !mapCamera.isZoomedOut else { return false }
+        refresh(at: Date(), updateStatus: true)
+        showPanel(.course)
+        return true
+    }
+
     private func showPanel(_ newPanel: Panel) {
         guard let view else { return }
-        let showingCourse = newPanel == .course
-        let consoleLayoutChanged = (panel == .course) != showingCourse
-        panel = newPanel
-
-        goButton.isHidden = true
-        cancelButton.isHidden = !showingCourse
-        updateCourseControls()
-
-        if showingCourse {
-            consoleView.preparePlanetList()
-        } else {
-            planetSelection = nil
-            consoleView.prepareGo()
-        }
-
-        guard consoleLayoutChanged else { return }
         view.layoutIfNeeded()
-        consoleHeight.constant = showingCourse ? min(375, view.bounds.height * 0.54) : 225
-        consoleBottom.constant = showingCourse ? -125 : -25
+        let previous = panel
+        panel = newPanel
+        goButton.isHidden = true
+        cancelButton.isHidden = panel == .flight
+        cancelButton.setTitle(panel == .course ? "Cancel" : "Back", for: .normal)
+        updateCourseControls(at: Date())
+        consoleView.show(panel)
+        if panel != .course { planetSelection = nil }
+        switch panel {
+        case .flight: break
+        case .course: consoleView.reloadDestinations(preserveSelection: false)
+        case .cargo: consoleView.cargoView.render(scene: self)
+        case .upgrades: updateUpgrades()
+        }
+        switch panel {
+        case .flight:
+            consoleHeight.constant = 225
+            consoleBottom.constant = -25
+        case .course:
+            consoleHeight.constant = min(375, view.bounds.height * 0.54)
+            consoleBottom.constant = -125
+        case .cargo, .upgrades:
+            consoleHeight.constant = min(620, view.bounds.height * 0.77)
+            consoleBottom.constant = -72
+        }
+        guard previous != panel else { return }
         UIView.animate(withDuration: 0.5, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
             view.layoutIfNeeded()
         }
     }
 
-    private func updateCourseControls() {
+    private func updateCourseControls(at now: Date) {
         let showingFlight = panel == .flight
         consoleView.isHidden = showingFlight && mapCamera.isZoomedOut
-        consoleCourseButton.isHidden = !showingFlight
-        setACourseButton.isHidden = !showingFlight || mapCamera.isZoomedOut || progress.flight != nil
+        setACourseButton.isHidden = !showingFlight || mapCamera.isZoomedOut
+        var title = "Set a Course"
+        let canCollect = progress.canCollect(at: now)
+        if progress.flight != nil { title = canCollect ? "Collect Brick" : "Collected today" }
+        setACourseButton.setTitle(title, for: .normal)
+        setACourseButton.isEnabled = progress.flight == nil || canCollect
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard panel == .flight else { return false }
+        if gestureRecognizer === flightTap { return true }
         if gestureRecognizer is UIPanGestureRecognizer { return mapCamera.isZoomedOut }
         if gestureRecognizer is UITapGestureRecognizer { return mapCamera.zoom > MapCamera.defaultZoom }
         return true
@@ -209,6 +249,14 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard let touchedView = touch.view else { return false }
+        if gestureRecognizer === flightTap {
+            var candidate: UIView? = touchedView
+            while let view = candidate, view !== consoleView.flightContent {
+                if view is UIControl { return false }
+                candidate = view.superview
+            }
+            return true
+        }
         if touchedView.isDescendant(of: consoleView) {
             return gestureRecognizer is UIPinchGestureRecognizer || gestureRecognizer is UIRotationGestureRecognizer
         }
@@ -254,7 +302,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
     private func cameraChanged(fromZoom previousZoom: Double) {
         if (previousZoom > MapCamera.overviewZoom) != mapCamera.isZoomedOut {
-            updateCourseControls()
+            updateCourseControls(at: Date())
             for tile in starfields { tile.isHidden = mapCamera.isZoomedOut }
         }
         invalidateMapProjection()
@@ -298,15 +346,16 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
             let today = OrbitCatalog.day(containing: now)
             if day != today {
                 centers = OrbitCatalog.positions(on: today)
-                trailLayer.setTrails(OrbitCatalog.trails(on: today, centers: centers))
+                orbitalTrails = OrbitCatalog.trails(on: today, centers: centers)
                 day = today
                 changedDay = true
             }
         }
 
         let wasFlying = progress.flight != nil
-        let event = updateStatus || progress.flight.map({ now >= $0.arrivesAt }) == true
-            ? progress.advance(to: now, centers: centers) : nil
+        let arrived = progress.advance(to: now, centers: centers)
+        let cargoDayChanged = (updateStatus || changedDay)
+            && progress.observeCargoDay(OrbitCatalog.day(containing: now))
 
         let previousPosition = shipPosition
         let previousHeading = shipHeading
@@ -328,26 +377,47 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
             shipHeading = direction
         }
 
-        if changedDay || previousPosition.vector != shipPosition.vector || previousHeading.vector != shipHeading.vector || event != nil {
+        if changedDay || previousPosition.vector != shipPosition.vector || previousHeading.vector != shipHeading.vector || arrived {
             mapNeedsRender = true
         }
 
-        if let event {
-            progress.save()
+        if arrived || cargoDayChanged { progress.save() }
+        if arrived {
             scheduleFlightNotifications()
-            switch event {
-            case .boost:
-                consoleView.setNotification("Your speed has doubled!")
-            case .arrival:
-                updateRocketAppearance()
-                updateCourseControls()
-                consoleView.setNotification("You have landed on \(progress.dockedAt)")
-            }
+            updateRocketAppearance()
+            consoleView.setNotification("You have landed on \(progress.dockedAt)")
         }
-
-        if updateStatus || event != nil {
+        if updateStatus || changedDay || arrived {
+            let radarChanged = refreshRadar(rebuildTrails: changedDay)
+            if panel == .course {
+                if radarChanged {
+                    consoleView.reloadDestinations(preserveSelection: true)
+                } else {
+                    consoleView.refreshSelectedPlanet()
+                }
+            }
+            if panel == .cargo, radarChanged || arrived || cargoDayChanged {
+                refreshCargo()
+            }
+            updateCourseControls(at: now)
             updateConsole(at: now)
         }
+    }
+
+    @discardableResult
+    private func refreshRadar(rebuildTrails: Bool = false) -> Bool {
+        let reachable = radarContacts(at: progress.level(.radar))
+        let changed = reachable != reachableBodies
+        reachableBodies = reachable
+        if changed || rebuildTrails {
+            trailLayer.setTrails(orbitalTrails.filter { reachable.contains($0.destination.name) })
+            mapNeedsRender = true
+        }
+        return changed
+    }
+
+    private func radarContacts(at level: Int) -> Set<String> {
+        Radar.reachable(level: level, from: shipPosition, system: progress.departureSystem, centers: centers)
     }
 
     func distance(to planet: Planet) -> Double {
@@ -355,56 +425,44 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         return max(0, (center - shipPosition).length - planet.radius)
     }
 
+    func boostFlight() {
+        let now = Date()
+        refresh(at: now, updateStatus: true)
+        guard progress.claimBoost(at: now) else { return }
+        progress.save()
+        scheduleFlightNotifications()
+        consoleView.setNotification("Speed doubled")
+        updateConsole(at: now)
+    }
+
     private func updateConsole(at now: Date) {
         let speed = progress.flight?.speed ?? 0
         consoleView.speedLabel.text = "Speed: \(formatSpeed(speed))"
+        let canBoost = progress.canBoost(at: now)
+        consoleView.boostButton.isHidden = !canBoost
         if let flight = progress.flight {
             let remaining = max(0, flight.arrivesAt.timeIntervalSince(now))
             consoleView.timeToDestLabel.text = "Time to \(flight.destination): \(formatTime(Int(remaining)))"
-            let boostTime = max(0, flight.nextBoost.timeIntervalSince(now))
-            consoleView.timeToSpeedBoostLabel.text = "Speed boost available in \(formatTime(Int(boostTime)))"
+            let nextDay = progress.nextBoostBoundary(after: now)
+            let wait = formatTime(Int(max(0, nextDay.timeIntervalSince(now))))
+            consoleView.timeToSpeedBoostLabel.text = canBoost ? nil : "Next boost in \(wait)"
         } else {
-            consoleView.timeToDestLabel.text = nil
-            consoleView.timeToSpeedBoostLabel.text = "Welcome to \(progress.dockedAt)"
+            consoleView.timeToDestLabel.text = "Docked at \(progress.dockedAt)"
+            consoleView.timeToSpeedBoostLabel.text = nil
         }
-        if panel == .course {
-            consoleView.refreshSelectedPlanet()
-        }
-    }
-
-    private var departureSpeed: Double {
-        var speed = 40_000.0
-        for name in progress.visited {
-            switch planetDict[name]?.destination.type {
-            case "Planet": speed += 10_000
-            case "Dwarf Planet": speed += 7_500
-            case "Moon": speed += 5_000
-            case "Irregular Moon": speed += 2_500
-            case "Star": speed += name == "The Sun" ? 15_000 : 100_000
-            case "Red Dwarf Star": speed += 70_000
-            case "Asteroid": speed += 2_000
-            case "Comet": speed += 6_666
-            case "Black Hole": speed += 200_000
-            case "Brick World": speed += 123_456
-            default: break
-            }
-        }
-        return speed
+        consoleView.timeToSpeedBoostLabel.isHidden = consoleView.timeToSpeedBoostLabel.text == nil
     }
 
     private func updateRocketAppearance() {
-        guard !hasBlueRocket, progress.visited.count >= 47 else { return }
+        guard !hasBlueRocket, progress.visited.count == OrbitCatalog.landableDestinations.count else { return }
         rocket.texture = SKTexture(imageNamed: "blue rocket")
         hasBlueRocket = true
     }
 
     private func scheduleFlightNotifications() {
-        notificationCenter.removePendingNotificationRequests(withIdentifiers: [boostNotification, arrivalNotification])
+        notificationCenter.removePendingNotificationRequests(withIdentifiers: [arrivalNotification])
         let now = Date()
         guard let flight = progress.flight else { return }
-        if flight.nextBoost < flight.arrivesAt {
-            scheduleNotification(boostNotification, title: "You have an available speed boost!", at: flight.nextBoost, now: now)
-        }
         scheduleNotification(arrivalNotification, title: "You have landed on \(flight.destination)", at: flight.arrivesAt, now: now)
     }
 
@@ -436,7 +494,11 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         var visibleLabels: [(label: PlanetLabel, bounds: CGRect)] = []
         for label in labels {
             let planet = label.planet
-            guard let center = centers[planet.destination.name] else { continue }
+            guard reachableBodies.contains(planet.destination.name), let center = centers[planet.destination.name] else {
+                planet.isHidden = true
+                label.isHidden = true
+                continue
+            }
             let projected = projection.project(center - shipPosition)
             let radius = max(0.75, planet.radius / projection.zoom)
             if viewport.insetBy(dx: -radius, dy: -radius).contains(CGPoint(x: projected.x, y: projected.y)) {
@@ -517,6 +579,164 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
             let x = tile.position.x - offsetX
             let y = tile.position.y - offsetY
             tile.position = CGPoint(x: x.remainder(dividingBy: 2_000), y: y.remainder(dividingBy: 4_000))
+        }
+    }
+}
+
+extension GameScene {
+    func openCargo() {
+        refresh(at: Date(), updateStatus: true)
+        consoleView.cargoView.selection = .inventory(nil)
+        showPanel(.cargo)
+    }
+
+    func openUpgrades() {
+        refresh(at: Date(), updateStatus: true)
+        showPanel(.upgrades)
+    }
+
+    func collectCargo() {
+        let now = Date()
+        refresh(at: now, updateStatus: true)
+        guard progress.canCollect(at: now) else { return }
+        openDailyCargo(at: now)
+    }
+
+    private func openDailyCargo(at now: Date) {
+        var random = SystemRandomNumberGenerator()
+        if progress.drawOffer(at: now, reachable: reachableBodies, random: &random) {
+            progress.save()
+        }
+        consoleView.cargoView.selection = currentCargoOffer.map { .offer($0.id, 0) } ?? .inventory(nil)
+        showPanel(.cargo)
+        if currentCargoOffer == nil { refreshCargo(notice: "No brick offers within radar range.") }
+    }
+
+    func editCargo(_ selection: CargoView.Selection) {
+        consoleView.cargoView.selection = selection
+        refreshCargo()
+    }
+
+    func rerollCargo(_ id: UUID) {
+        let now = Date()
+        refresh(at: now, updateStatus: true)
+        guard case .offer(let displayed, _) = consoleView.cargoView.selection, displayed == id,
+              currentCargoOffer?.id == id else { return }
+        var random = SystemRandomNumberGenerator()
+        let replaced = progress.rerollOffer(id: id, at: now, reachable: reachableBodies, random: &random)
+        // An unsuccessful final reroll may still have committed its 50/50 choice.
+        progress.save()
+        if replaced, let offer = currentCargoOffer {
+            editCargo(.offer(offer.id, 0))
+        } else {
+            refreshCargo(notice: "No eligible replacement right now. Your reroll is still available.")
+        }
+    }
+
+    func rotateCargo(count: Int) {
+        switch consoleView.cargoView.selection {
+        case .offer(let id, let rotation): editCargo(.offer(id, (rotation + 1) % count))
+        case .move(let id, let rotation): editCargo(.move(id, (rotation + 1) % count))
+        case .inventory: break
+        }
+    }
+
+    func tapCargoCell(_ cell: CargoCell, brick: UUID?) {
+        let selection = consoleView.cargoView.selection
+        let now = Date()
+        refresh(at: now, updateStatus: true)
+        guard selection == consoleView.cargoView.selection else { return }
+        switch selection {
+        case .inventory:
+            editCargo(.inventory(brick))
+        case .offer(let id, let rotation):
+            if progress.loadBrick(offerID: id, rotation: rotation, anchor: cell, at: now) {
+                progress.save()
+                updateCourseControls(at: now)
+                editCargo(.inventory(progress.cargo.last?.id))
+            } else {
+                refreshCargo(notice: "Choose a highlighted anchor for this brick.")
+            }
+        case .move(let id, let rotation):
+            if progress.moveBrick(id: id, rotation: rotation, anchor: cell) {
+                progress.save()
+                editCargo(.inventory(id))
+            } else {
+                refreshCargo(notice: "Choose a highlighted anchor for this brick.")
+            }
+        }
+    }
+
+    func deliver(_ id: UUID) {
+        refresh(at: Date(), updateStatus: true)
+        guard let payout = progress.deliverBrick(id: id) else { return }
+        progress.save()
+        consoleView.cargoView.selection = .inventory(nil)
+        refreshCargo(notice: "Delivered for \(payout) space money.")
+    }
+
+    func confirmDiscard(_ id: UUID) {
+        guard let brick = progress.cargo.first(where: { $0.id == id }),
+              let controller = view?.window?.rootViewController else { return }
+        let alert = UIAlertController(title: "Discard \(brick.definition.name)?",
+                                      message: "This clears its space in the bay.", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Discard", style: .destructive) { [weak self] _ in
+            guard let self, self.progress.discardBrick(id: id) else { return }
+            self.progress.save()
+            self.editCargo(.inventory(nil))
+        })
+        controller.present(alert, animated: true)
+    }
+
+    private func refreshCargo(notice: String? = nil) {
+        let cargoView = consoleView.cargoView
+        if case .offer(let id, _) = cargoView.selection, currentCargoOffer?.id != id {
+            cargoView.selection = .inventory(nil)
+        }
+        cargoView.render(scene: self, notice: notice)
+    }
+
+    private func updateUpgrades() {
+        let upgrades = consoleView.upgradesView
+        upgrades.clear()
+        upgrades.addText("Upgrades", title: true)
+        upgrades.addText("\(progress.balance) space money", color: .systemTeal)
+        for upgrade in ShipUpgrade.allCases {
+            let level = progress.level(upgrade)
+            let title: String
+            let value: (Int) -> String
+            switch upgrade {
+            case .cargo:
+                title = "Cargo bay"
+                value = { CargoView.size(4 + 2 * $0, 6 + 2 * $0) }
+            case .radar:
+                title = "Radar base range"
+                value = { level in
+                    level == 0 ? formatDistance(Radar.ranges[level]) : "\((Radar.ranges[level] / AU).formatted()) AU"
+                }
+            case .engine:
+                title = "Base engine speed"
+                value = { formatSpeed(GameProgress.engineSpeed(level: $0)) }
+            }
+            upgrades.addText(title, title: true)
+            guard let price = upgrade.price(at: level) else {
+                upgrades.addText("\(value(level)) · Maximum level")
+                continue
+            }
+            upgrades.addText("\(value(level)) → \(value(level + 1))")
+            if upgrade == .radar {
+                let count = radarContacts(at: level + 1).subtracting(reachableBodies).filter {
+                    OrbitCatalog.byName[$0]?.isLandable == true
+                }.count
+                upgrades.addText("New delivery addresses in range: \(count)")
+            }
+            upgrades.addAction("Upgrade for \(price)", enabled: progress.balance >= price) { [weak self] in
+                guard let self, self.progress.purchase(upgrade, expectedLevel: level) else { return }
+                self.progress.save()
+                self.refresh(at: Date(), updateStatus: true)
+                self.updateUpgrades()
+            }
         }
     }
 }

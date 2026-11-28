@@ -1,215 +1,186 @@
-//
-//  Console.swift
-//  Space Game 2
-//
-//  Created by Aaron Becker on 4/10/19.
-//  Copyright © 2019 Aaron Becker. All rights reserved.
-//
-
-import Foundation
 import UIKit
 
-class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource{
-    
+final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
     let speedLabel = UILabel()
     let timeToDestLabel = UILabel()
     let timeToSpeedBoostLabel = UILabel()
     let notificationLabel = UILabel()
+    let boostButton = UIButton(type: .system)
+    let flightContent = UIView()
+    let cargoView = CargoView()
+    let upgradesView = ScrollPanelView()
+    private let picker = UIPickerView()
+    private let infoLabel = UILabel()
+    private let courseContent = UIView()
+    private var rows: [Planet?] = []
     private var notificationTimer: Timer?
-    weak var gameScene: GameScene!
-    let pickerView = UIPickerView()
-    var planetArray = [Planet]()
-    let infoLabel = UILabel()
-    
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        
-        addSubview(speedLabel)
-        formatLabel(speedLabel)
-        speedLabel.translatesAutoresizingMaskIntoConstraints = false
-        speedLabel.leftAnchor.constraint(equalTo: self.leftAnchor, constant: 5).isActive = true
-        speedLabel.topAnchor.constraint(equalTo: self.topAnchor, constant: 10).isActive = true
-        speedLabel.widthAnchor.constraint(equalTo: self.widthAnchor, constant: -5).isActive = true
-        speedLabel.heightAnchor.constraint(equalToConstant: 50).isActive = true
-        
-        addSubview(timeToDestLabel)
-        formatLabel(timeToDestLabel)
-        timeToDestLabel.translatesAutoresizingMaskIntoConstraints = false
-        timeToDestLabel.leftAnchor.constraint(equalTo: self.leftAnchor, constant: 5).isActive = true
-        timeToDestLabel.topAnchor.constraint(equalTo: speedLabel.bottomAnchor, constant: 5).isActive = true
-        timeToDestLabel.widthAnchor.constraint(equalTo: self.widthAnchor, constant: -5).isActive = true
-        timeToDestLabel.heightAnchor.constraint(equalToConstant: 50).isActive = true
-        
-        addSubview(timeToSpeedBoostLabel)
-        formatLabel(timeToSpeedBoostLabel)
-        timeToSpeedBoostLabel.translatesAutoresizingMaskIntoConstraints = false
-        timeToSpeedBoostLabel.leftAnchor.constraint(equalTo: self.leftAnchor, constant: 5).isActive = true
-        timeToSpeedBoostLabel.topAnchor.constraint(equalTo: timeToDestLabel.bottomAnchor, constant: 5).isActive = true
-        timeToSpeedBoostLabel.widthAnchor.constraint(equalTo: self.widthAnchor, constant: -5).isActive = true
-        timeToSpeedBoostLabel.heightAnchor.constraint(equalToConstant: 50).isActive = true
-        
-        addSubview(notificationLabel)
-        formatLabel(notificationLabel, color: UIColor.yellow)
-        notificationLabel.translatesAutoresizingMaskIntoConstraints = false
-        notificationLabel.leftAnchor.constraint(equalTo: self.leftAnchor, constant: 5).isActive = true
-        notificationLabel.topAnchor.constraint(equalTo: timeToSpeedBoostLabel.bottomAnchor, constant: 5).isActive = true
-        notificationLabel.widthAnchor.constraint(equalTo: self.widthAnchor, constant: -5).isActive = true
-        notificationLabel.heightAnchor.constraint(equalToConstant: 50).isActive = true
-        
-        pickerView.isHidden = true
-        pickerView.delegate = self
-        pickerView.dataSource = self
-        
-        addSubview(pickerView)
-        pickerView.frame.size.width = self.frame.width
-        pickerView.translatesAutoresizingMaskIntoConstraints = false
-        pickerView.leftAnchor.constraint(equalTo: self.leftAnchor).isActive = true
-        pickerView.topAnchor.constraint(equalTo: self.topAnchor).isActive = true
-        pickerView.widthAnchor.constraint(equalTo: self.widthAnchor).isActive = true
-        pickerView.heightAnchor.constraint(equalTo: self.heightAnchor, multiplier: 0.66).isActive = true
-        
-        addSubview(infoLabel)
+    private weak var gameScene: GameScene?
+
+    init(gameScene: GameScene) {
+        self.gameScene = gameScene
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        backgroundColor = .black.withAlphaComponent(0.85)
+        layer.borderWidth = 1
+        layer.borderColor = UIColor.white.withAlphaComponent(0.65).cgColor
+
+        let cargo = iconButton("shippingbox", label: "Cargo") { [weak gameScene] in gameScene?.openCargo() }
+        let upgrades = iconButton("arrow.up.circle", label: "Upgrades") { [weak gameScene] in gameScene?.openUpgrades() }
+        let header = UIStackView(arrangedSubviews: [cargo, upgrades])
+        header.spacing = 2
+        addSubview(header)
+        header.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            header.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+            header.topAnchor.constraint(equalTo: topAnchor, constant: 4),
+            header.heightAnchor.constraint(equalToConstant: 44)
+        ])
+        for content in [flightContent, courseContent, cargoView, upgradesView] {
+            content.translatesAutoresizingMaskIntoConstraints = false
+            insertSubview(content, belowSubview: header)
+            NSLayoutConstraint.activate([
+                content.topAnchor.constraint(equalTo: header.bottomAnchor),
+                content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+                content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
+                content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6)
+            ])
+        }
+
+        for label in [speedLabel, timeToDestLabel, timeToSpeedBoostLabel, notificationLabel, infoLabel] {
+            label.font = .monospacedSystemFont(ofSize: 14, weight: .regular)
+            label.textColor = .white
+            label.numberOfLines = 0
+        }
+        notificationLabel.textColor = .systemYellow
+        boostButton.setTitle("Collect speed boost", for: .normal)
+        boostButton.tintColor = .systemTeal
+        boostButton.addAction(UIAction { [weak gameScene] _ in gameScene?.boostFlight() }, for: .touchUpInside)
+        let boostHeight = boostButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+        boostHeight.priority = .defaultHigh
+        boostHeight.isActive = true
+        timeToDestLabel.accessibilityCustomActions = [
+            UIAccessibilityCustomAction(name: "Choose destination") { [weak gameScene] _ in
+                gameScene?.openCourse() ?? false
+            }
+        ]
+        let status = UIStackView(arrangedSubviews: [
+            speedLabel, timeToDestLabel, timeToSpeedBoostLabel, boostButton, notificationLabel
+        ])
+        status.axis = .vertical
+        status.alignment = .leading
+        status.spacing = 8
+        status.translatesAutoresizingMaskIntoConstraints = false
+        flightContent.addSubview(status)
+        NSLayoutConstraint.activate([
+            status.leadingAnchor.constraint(equalTo: flightContent.leadingAnchor, constant: 6),
+            status.trailingAnchor.constraint(equalTo: flightContent.trailingAnchor, constant: -6),
+            status.topAnchor.constraint(equalTo: flightContent.topAnchor, constant: 8)
+        ])
+
+        picker.dataSource = self
+        picker.delegate = self
+        picker.translatesAutoresizingMaskIntoConstraints = false
         infoLabel.translatesAutoresizingMaskIntoConstraints = false
-        infoLabel.leftAnchor.constraint(equalTo: self.leftAnchor, constant: 5).isActive = true
-        infoLabel.topAnchor.constraint(equalTo: pickerView.bottomAnchor).isActive = true
-        infoLabel.widthAnchor.constraint(equalTo: self.widthAnchor).isActive = true
-        infoLabel.heightAnchor.constraint(equalTo: self.heightAnchor, multiplier: 0.33).isActive = true
-        
-        self.translatesAutoresizingMaskIntoConstraints = false
-        
-        formatLabel(infoLabel, fontSize: 16, numberOfLines: 6)
-        
-        self.backgroundColor = UIColor.black.withAlphaComponent(0.8)
+        courseContent.addSubview(picker)
+        courseContent.addSubview(infoLabel)
+        NSLayoutConstraint.activate([
+            picker.topAnchor.constraint(equalTo: courseContent.topAnchor),
+            picker.leadingAnchor.constraint(equalTo: courseContent.leadingAnchor),
+            picker.trailingAnchor.constraint(equalTo: courseContent.trailingAnchor),
+            picker.heightAnchor.constraint(equalTo: courseContent.heightAnchor, multiplier: 0.56),
+            infoLabel.topAnchor.constraint(equalTo: picker.bottomAnchor, constant: 4),
+            infoLabel.leadingAnchor.constraint(equalTo: courseContent.leadingAnchor, constant: 6),
+            infoLabel.trailingAnchor.constraint(equalTo: courseContent.trailingAnchor, constant: -6),
+            infoLabel.bottomAnchor.constraint(lessThanOrEqualTo: courseContent.bottomAnchor)
+        ])
     }
-    
-    @objc func resetNotification()
-    {
-        notificationLabel.text = ""
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ panel: GameScene.Panel) {
+        flightContent.isHidden = panel != .flight
+        courseContent.isHidden = panel != .course
+        cargoView.isHidden = panel != .cargo
+        upgradesView.isHidden = panel != .upgrades
     }
-    
-    func setNotification(_ text: String)
-    {
+
+    func setNotification(_ text: String) {
         notificationLabel.text = text
         notificationTimer?.invalidate()
-        notificationTimer = Timer.scheduledTimer(timeInterval: 10.0, target: self, selector: #selector(resetNotification), userInfo: nil, repeats: false)
+        notificationTimer = Timer.scheduledTimer(withTimeInterval: 8, repeats: false) { [weak self] _ in
+            self?.notificationLabel.text = nil
+        }
     }
-    
-    public override func draw(_ frame: CGRect) {
-        let color:UIColor = .white
-        let drect = CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
-        let bpath:UIBezierPath = UIBezierPath(rect: drect)
-        color.set()
-        bpath.stroke()
-    }
-    
-    convenience init(gameScene: GameScene)
-    {
-        self.init(frame: CGRect.zero)
-        self.gameScene = gameScene
-    }
-    
-    required init(coder aDecoder: NSCoder) {
-        fatalError("This class does not support NSCoding")
-    }
-    
-    func preparePlanetList()
-    {
-        setView(view: speedLabel, hide: true)
-        setView(view: notificationLabel, hide: true)
-        setView(view: timeToDestLabel, hide: true)
-        setView(view: timeToSpeedBoostLabel, hide: true)
-        setView(view: infoLabel, hide: false)
-        
-        planetArray = gameScene.planetDict.values
-            .map { (planet: $0, distance: gameScene.distance(to: $0)) }
-            .sorted {
-                if $0.distance == $1.distance { return $0.planet.destination.name < $1.planet.destination.name }
-                return $0.distance < $1.distance
-            }
-            .map(\.planet)
-        pickerView.reloadAllComponents()
-        setView(view: pickerView, hide: false)
-        guard !planetArray.isEmpty else { return }
-        pickerView.selectRow(0, inComponent: 0, animated: false)
-        refreshSelectedPlanet()
-    }
-    
-    func prepareGo()
-    {
-        setView(view: speedLabel, hide: false)
-        setView(view: notificationLabel, hide: false)
-        setView(view: timeToDestLabel, hide: false)
-        setView(view: timeToSpeedBoostLabel, hide: false)
-        setView(view: pickerView, hide: true)
-        setView(view: infoLabel, hide: true)
 
-        planetArray = [Planet]()
-    }
-    
-    func formatLabel(_ label: UILabel, color: UIColor = UIColor.white, fontSize: CGFloat = 15, numberOfLines: Int = 2)
-    {
-        label.font = UIFont(name: "Courier", size: fontSize)
-        label.textColor = color
-        label.numberOfLines = numberOfLines
-    }
-    
-    func numberOfComponents(in pickerView: UIPickerView) -> Int {
-        return 1
-    }
-    
-    func pickerView(_ pickerView: UIPickerView, numberOfRowsInComponent component: Int) -> Int {
-        return planetArray.count
-    }
-    
-    func pickerView(_ pickerView: UIPickerView, titleForRow row: Int, forComponent component: Int) -> String? {
-        
-        return planetArray.indices.contains(row) ? planetArray[row].destination.name : nil
-    }
-    
-    func pickerView(_ pickerView: UIPickerView, viewForRow row: Int, forComponent component: Int, reusing view: UIView?) -> UIView {
-        var pickerLabel: UILabel? = (view as? UILabel)
-        if pickerLabel == nil {
-            pickerLabel = UILabel()
-            pickerLabel?.font = UIFont(name: "Courier", size: 22)
-            pickerLabel?.textAlignment = .center
-        }
-        if row < planetArray.count
-        {
-            let planet = planetArray[row]
-            pickerLabel?.text = planet.destination.name
-            pickerLabel?.textColor = UIColor(planet.destination.color).lighter()
-        }
-        
-        return pickerLabel!
-    }
-    
-    func pickerView(_ pickerView: UIPickerView, didSelectRow row: Int, inComponent component: Int) {
+    func reloadDestinations(preserveSelection: Bool) {
+        guard let gameScene else { return }
+        let row = picker.selectedRow(inComponent: 0)
+        let previous = preserveSelection && rows.indices.contains(row) ? rows[row] : nil
+        let reachable = gameScene.planetDict.values.filter {
+            $0.destination.isLandable && gameScene.reachableBodies.contains($0.destination.name)
+        }.map { ($0, gameScene.distance(to: $0)) }
+        .sorted { ($0.1, $0.0.destination.name) < ($1.1, $1.0.destination.name) }
+        rows = reachable.map { Optional($0.0) } + Array(repeating: nil, count: OrbitCatalog.landableDestinations.count - reachable.count)
+        picker.reloadAllComponents()
+        let newRow = previous.flatMap { planet in rows.firstIndex { $0 === planet } } ?? 0
+        picker.selectRow(newRow, inComponent: 0, animated: false)
         refreshSelectedPlanet()
     }
 
     func refreshSelectedPlanet() {
-        let row = pickerView.selectedRow(inComponent: 0)
-        guard planetArray.indices.contains(row) else { return }
-
-        let planet = planetArray[row]
+        guard let gameScene else { return }
+        let row = picker.selectedRow(inComponent: 0)
+        guard rows.indices.contains(row), let planet = rows[row] else {
+            infoLabel.text = "Outside radar range"
+            gameScene.planetSelection = nil
+            gameScene.goButton.isHidden = true
+            return
+        }
         let name = planet.destination.name
-        var details = [
-            "Distance: \(formatDistance(gameScene.distance(to: planet)))",
-            "Type: \(planet.destination.type)",
-            "Radius: \(formatDistance(planet.radius))"
-        ]
+        let distance = gameScene.distance(to: planet)
+        var details = ["Distance: \(formatDistance(distance))", "\(planet.destination.type) · \(formatDistance(planet.radius)) radius"]
+        let canTravel = gameScene.currentPlanet !== planet && gameScene.travelingTo !== planet
         if gameScene.currentPlanet === planet {
             details.append("You are here")
         } else if gameScene.travelingTo === planet {
-            details.append("You are traveling here")
-        } else if gameScene.visited.contains(name) {
-            details.append("You have been here")
+            details.append("Current destination")
+        } else {
+            let duration = distance / gameScene.progress.departureSpeed * 3_600
+            details.append("ETA at base speed: \(formatTime(Int(duration)))")
+            if gameScene.progress.visited.contains(name) { details.append("Previously visited") }
         }
         infoLabel.text = details.joined(separator: "\n")
-
-        let canTravel = gameScene.currentPlanet !== planet && gameScene.travelingTo !== planet
         gameScene.planetSelection = canTravel ? planet : nil
         gameScene.goButton.setTitle("Go to \(name)", for: .normal)
         gameScene.goButton.isHidden = !canTravel
+    }
+
+    func numberOfComponents(in pickerView: UIPickerView) -> Int { 1 }
+    func pickerView(_ pickerView: UIPickerView, numberOfRowsInComponent component: Int) -> Int { rows.count }
+
+    func pickerView(_ pickerView: UIPickerView, viewForRow row: Int, forComponent component: Int, reusing view: UIView?) -> UIView {
+        let label = view as? UILabel ?? UILabel()
+        label.font = .monospacedSystemFont(ofSize: 20, weight: .regular)
+        label.textAlignment = .center
+        let planet = rows[row]
+        label.text = planet?.destination.name ?? "???"
+        label.accessibilityLabel = planet?.destination.name ?? "Unknown destination"
+        label.textColor = planet.map { UIColor($0.destination.color).lighter() } ?? .lightGray
+        return label
+    }
+
+    func pickerView(_ pickerView: UIPickerView, didSelectRow row: Int, inComponent component: Int) {
+        refreshSelectedPlanet()
+    }
+
+    private func iconButton(_ symbol: String, label: String, action: @escaping () -> Void) -> UIButton {
+        let button = UIButton(type: .system)
+        button.setImage(UIImage(systemName: symbol), for: .normal)
+        button.tintColor = .white
+        button.accessibilityLabel = label
+        button.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        button.addAction(UIAction { _ in action() }, for: .touchUpInside)
+        return button
     }
 }

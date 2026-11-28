@@ -1,11 +1,4 @@
-import UIKit
-
-func setView(view: UIView, hide: Bool) {
-    guard view.isHidden != hide else { return }
-    UIView.transition(with: view, duration: 0.5, options: .transitionCrossDissolve) {
-        view.isHidden = hide
-    }
-}
+import Foundation
 
 func formatDistance(_ kilometers: Double) -> String {
     if kilometers >= 1e12 {
