@@ -52,7 +52,7 @@ enum ShipUpgrade: String, CaseIterable, Codable {
 }
 
 enum Radar {
-    static let ranges = [500_000, 1.3 * AU, 2.3 * AU, 5.8 * AU, 10.5 * AU, 20.5 * AU, 31 * AU]
+    static let ranges = [500_000, 1.3 * AU, 2.3 * AU, 5.8 * AU, 10.5 * AU, 20.5 * AU, 40 * AU]
 
     static func reachable(level: Int, from point: SpacePoint, system: String,
                           centers: [String: SpacePoint]) -> Set<String> {
@@ -233,6 +233,13 @@ struct GameProgress: Codable {
         return true
     }
 
+    @discardableResult
+    mutating func expireCargo(at date: Date) -> Bool {
+        let previousCount = cargo.count
+        cargo.removeAll { $0.isExpired(at: date) }
+        return cargo.count != previousCount
+    }
+
     private func eligibleBricks(in reachable: Set<String>) -> [BrickDefinition] {
         let emptyBay = CargoBay(level: level(.cargo))
         return BrickCatalog.bricks.filter { reachable.contains($0.destination) && emptyBay.canFit($0) }
@@ -240,6 +247,7 @@ struct GameProgress: Codable {
 
     @discardableResult
     mutating func drawOffer<R: RandomNumberGenerator>(at date: Date, reachable: Set<String>, random: inout R) -> Bool {
+        expireCargo(at: date)
         let day = OrbitCatalog.day(containing: date)
         guard canCollect(at: date), offer(on: day) == nil else { return false }
         observeCargoDay(day)
@@ -251,6 +259,7 @@ struct GameProgress: Codable {
     @discardableResult
     mutating func rerollOffer<R: RandomNumberGenerator>(id: UUID, at date: Date, reachable: Set<String>,
                                                         random: inout R) -> Bool {
+        expireCargo(at: date)
         guard canCollect(at: date), var offer = offer(on: OrbitCatalog.day(containing: date)),
               offer.id == id else { return false }
         let replaced = offer.reroll(candidates: eligibleBricks(in: reachable), bay: bay,
@@ -260,16 +269,21 @@ struct GameProgress: Codable {
     }
 
     mutating func loadBrick(offerID: UUID, rotation: Int, anchor: CargoCell, at date: Date) -> Bool {
+        expireCargo(at: date)
         guard canCollect(at: date), let offer = offer(on: OrbitCatalog.day(containing: date)),
               offer.id == offerID, let definition = BrickCatalog.byDestination[offer.destination],
               bay.permits(definition, rotation: rotation, at: anchor) else { return false }
-        cargo.append(CargoBrick(destination: offer.destination, payout: offer.payout, anchor: anchor, rotation: rotation))
+        let expiresAt = definition.shelfLife.map { date.addingTimeInterval($0) }
+        cargo.append(CargoBrick(destination: offer.destination, payout: offer.payout, expiresAt: expiresAt,
+                                anchor: anchor, rotation: rotation))
         dailyOffer?.markClaimed()
         return true
     }
 
-    mutating func moveBrick(id: UUID, rotation: Int, anchor: CargoCell) -> Bool {
+    mutating func moveBrick(id: UUID, rotation: Int, anchor: CargoCell, at date: Date) -> Bool {
+        expireCargo(at: date)
         guard let index = cargo.firstIndex(where: { $0.id == id }),
+              cargo[index].definition.canMoveAfterPlacement,
               CargoBay(level: level(.cargo), bricks: cargo, excluding: id)
                 .permits(cargo[index].definition, rotation: rotation, at: anchor) else { return false }
         cargo[index].anchor = anchor
@@ -278,7 +292,8 @@ struct GameProgress: Codable {
     }
 
     @discardableResult
-    mutating func discardBrick(id: UUID) -> Bool {
+    mutating func discardBrick(id: UUID, at date: Date) -> Bool {
+        expireCargo(at: date)
         guard let index = cargo.firstIndex(where: { $0.id == id }) else { return false }
         cargo.remove(at: index)
         return true
@@ -295,7 +310,8 @@ struct GameProgress: Codable {
         return payout
     }
 
-    mutating func deliverBrick(id: UUID) -> Int? {
+    mutating func deliverBrick(id: UUID, at date: Date) -> Int? {
+        expireCargo(at: date)
         guard flight == nil,
               let index = cargo.firstIndex(where: { $0.id == id && $0.destination == dockedAt }) else { return nil }
         let brick = cargo.remove(at: index)

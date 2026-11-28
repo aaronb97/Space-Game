@@ -354,6 +354,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         let arrived = progress.advance(to: now, centers: centers)
         let cargoDayChanged = (updateStatus || changedDay)
             && progress.observeCargoDay(OrbitCatalog.day(containing: now))
+        let cargoExpired = (updateStatus || changedDay) && progress.expireCargo(at: now)
 
         let previousPosition = shipPosition
         let previousHeading = shipHeading
@@ -379,7 +380,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
             mapNeedsRender = true
         }
 
-        if arrived || cargoDayChanged { progress.save() }
+        if arrived || cargoDayChanged || cargoExpired { progress.save() }
         if arrived {
             scheduleFlightNotifications()
             updateRocketAppearance()
@@ -394,8 +395,12 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
                     consoleView.refreshSelectedPlanet()
                 }
             }
-            if panel == .cargo, radarChanged || arrived || cargoDayChanged {
-                refreshCargo()
+            if panel == .cargo {
+                if radarChanged || arrived || cargoDayChanged || cargoExpired {
+                    refreshCargo(notice: cargoExpired ? "Charon cargo expired." : nil)
+                } else {
+                    consoleView.cargoView.updateExpiryCountdown(at: now)
+                }
             }
             updateCourseControls(at: now)
             updateConsole(at: now)
@@ -693,10 +698,13 @@ extension GameScene {
     }
 
     func rotateCargoClockwise(count: Int) {
+        refresh(at: gameDate, updateStatus: true)
         // Saved rotation indices follow the catalog's counterclockwise order.
         switch consoleView.cargoView.selection {
         case .offer(let id, let rotation): editCargo(.offer(id, (rotation + count - 1) % count))
-        case .move(let id, let rotation): editCargo(.move(id, (rotation + count - 1) % count))
+        case .stored(let id, let rotation):
+            guard progress.cargo.contains(where: { $0.id == id && $0.definition.canMoveAfterPlacement }) else { return }
+            editCargo(.stored(id, (rotation + count - 1) % count))
         case .inventory: break
         }
     }
@@ -714,13 +722,13 @@ extension GameScene {
             progress.save()
             updateCourseControls(at: now)
             editCargo(.inventory)
-        case .move(let id, let rotation):
+        case .stored(let id, let rotation):
             if let brick, brick != id {
                 selectStoredBrick(brick)
             } else if let selected = progress.cargo.first(where: { $0.id == id }),
                       selected.anchor == cell, selected.rotation == rotation {
                 editCargo(.inventory)
-            } else if progress.moveBrick(id: id, rotation: rotation, anchor: cell) {
+            } else if progress.moveBrick(id: id, rotation: rotation, anchor: cell, at: now) {
                 progress.save()
                 editCargo(.inventory)
             }
@@ -729,12 +737,13 @@ extension GameScene {
 
     private func selectStoredBrick(_ id: UUID?) {
         guard let brick = progress.cargo.first(where: { $0.id == id }) else { return }
-        editCargo(.move(brick.id, brick.rotation))
+        editCargo(.stored(brick.id, brick.rotation))
     }
 
     func deliver(_ id: UUID) {
-        refresh(at: gameDate, updateStatus: true)
-        guard let payout = progress.deliverBrick(id: id) else { return }
+        let now = gameDate
+        refresh(at: now, updateStatus: true)
+        guard let payout = progress.deliverBrick(id: id, at: now) else { return }
         progress.save()
         consoleView.cargoView.selection = .inventory
         refreshCargo(notice: "Delivered for \(payout) space money.")
@@ -747,7 +756,10 @@ extension GameScene {
                                       message: "This clears its space in the bay.", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         alert.addAction(UIAlertAction(title: "Discard", style: .destructive) { [weak self] _ in
-            guard let self, self.progress.discardBrick(id: id) else { return }
+            guard let self else { return }
+            let now = self.gameDate
+            self.refresh(at: now, updateStatus: true)
+            guard self.progress.discardBrick(id: id, at: now) else { return }
             self.progress.save()
             self.editCargo(.inventory)
         })
@@ -756,8 +768,12 @@ extension GameScene {
 
     private func refreshCargo(notice: String? = nil) {
         let cargoView = consoleView.cargoView
-        if case .offer(let id, _) = cargoView.selection, currentCargoOffer?.id != id {
+        switch cargoView.selection {
+        case .offer(let id, _) where currentCargoOffer?.id != id:
             cargoView.selection = .inventory
+        case .stored(let id, _) where !progress.cargo.contains(where: { $0.id == id }):
+            cargoView.selection = .inventory
+        default: break
         }
         cargoView.render(scene: self, notice: notice)
     }

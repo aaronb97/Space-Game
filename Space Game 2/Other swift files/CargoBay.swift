@@ -36,10 +36,17 @@ struct CargoBrick: Codable {
     var id = UUID()
     let destination: String
     let payout: Int
+    let expiresAt: Date?
     var anchor: CargoCell
     var rotation: Int
 
     var definition: BrickDefinition { BrickCatalog.byDestination[destination]! }
+
+    func isExpired(at date: Date) -> Bool {
+        guard let expiresAt else { return false }
+        return date >= expiresAt
+    }
+
     var occupiedCells: [CargoCell] {
         let shape = definition.rotations[rotation]
         return shape.offsetsFromAnchor.map { anchor + $0 }

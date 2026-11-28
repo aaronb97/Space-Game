@@ -127,11 +127,12 @@ final class CargoView: ScrollPanelView {
     enum Selection: Equatable {
         case inventory
         case offer(UUID, Int)
-        case move(UUID, Int)
+        case stored(UUID, Int)
     }
 
     var selection = Selection.inventory
     private weak var gridScroll: UIScrollView?
+    private var expiryCountdown: (deadline: Date, label: UILabel)?
 
     override init() {
         super.init()
@@ -149,6 +150,7 @@ final class CargoView: ScrollPanelView {
     func render(scene: GameScene, notice: String? = nil) {
         let horizontalOffset = gridScroll?.contentOffset.x ?? 0
         clear()
+        expiryCountdown = nil
         let progress = scene.progress
         let bay = progress.bay
         if let notice { addText(notice, color: .systemYellow) }
@@ -173,11 +175,14 @@ final class CargoView: ScrollPanelView {
                 addBrickHeader(definition, payout: offer.payout, scene: scene, trailing: [reroll])
             }
 
-        case .move(let id, let rotation):
+        case .stored(let id, let rotation):
             if let brick = progress.cargo.first(where: { $0.id == id }) {
                 selectedID = id
-                let movingBay = CargoBay(level: progress.level(.cargo), bricks: progress.cargo, excluding: id)
-                placement = (brick.definition, rotation, movingBay)
+                let canMove = brick.definition.canMoveAfterPlacement
+                if canMove {
+                    let movingBay = CargoBay(level: progress.level(.cargo), bricks: progress.cargo, excluding: id)
+                    placement = (brick.definition, rotation, movingBay)
+                }
                 let trash = iconButton("trash", label: "Discard brick", tint: .systemRed) { [weak scene] in
                     scene?.confirmDiscard(id)
                 }
@@ -186,12 +191,14 @@ final class CargoView: ScrollPanelView {
                 }
                 let canDeliver = progress.flight == nil && progress.dockedAt == brick.destination
                 addBrickHeader(brick.definition, payout: brick.payout, scene: scene,
-                               trailing: [trash, close], deliverID: canDeliver ? id : nil)
+                               trailing: [trash, close], deliverID: canDeliver ? id : nil,
+                               allowsRotation: canMove, expiresAt: brick.expiresAt)
+                if !canMove, let rule = brick.definition.ruleDescription { addText(rule) }
             }
         }
 
         if let placement {
-            if let rule = placement.definition.ruleDescription { addText(rule) }
+            if expiryCountdown == nil, let rule = placement.definition.ruleDescription { addText(rule) }
             if !placement.bay.canFit(placement.definition) {
                 addText("This brick cannot fit in the current arrangement.", color: .systemYellow)
             }
@@ -280,7 +287,8 @@ final class CargoView: ScrollPanelView {
     }
 
     private func addBrickHeader(_ definition: BrickDefinition, payout: Int, scene: GameScene,
-                                trailing: [UIView], deliverID: UUID? = nil) {
+                                trailing: [UIView], deliverID: UUID? = nil, allowsRotation: Bool = true,
+                                expiresAt: Date? = nil) {
         let name = UILabel()
         name.text = definition.name
         name.font = .boldSystemFont(ofSize: 19)
@@ -309,9 +317,19 @@ final class CargoView: ScrollPanelView {
             details.addArrangedSubview(quote)
         }
 
+        if let expiresAt {
+            let countdown = UILabel()
+            countdown.textColor = .systemYellow
+            countdown.font = .systemFont(ofSize: 15)
+            countdown.numberOfLines = 0
+            details.addArrangedSubview(countdown)
+            expiryCountdown = (expiresAt, countdown)
+            updateExpiryCountdown(at: scene.gameDate)
+        }
+
         var controls: [UIView] = [details]
         let rotations = definition.rotations.count
-        if rotations > 1 {
+        if allowsRotation, rotations > 1 {
             controls.append(iconButton("rotate.right", label: "Rotate brick clockwise") { [weak scene] in
                 scene?.rotateCargoClockwise(count: rotations)
             })
@@ -319,6 +337,13 @@ final class CargoView: ScrollPanelView {
         let header = UIStackView(arrangedSubviews: controls + trailing)
         header.alignment = .top
         stack.addArrangedSubview(header)
+    }
+
+    func updateExpiryCountdown(at now: Date) {
+        guard let expiryCountdown else { return }
+        let remaining = Int(max(0, expiryCountdown.deadline.timeIntervalSince(now)).rounded(.up))
+        let text = "Expires in \(formatTime(remaining))"
+        if expiryCountdown.label.text != text { expiryCountdown.label.text = text }
     }
 
     private func rerollButton(remaining: Int, action: @escaping () -> Void) -> UIButton {

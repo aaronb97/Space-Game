@@ -48,7 +48,7 @@ enum OrbitCatalog {
         let color: Int
 
         var system: String { orbit.parent ?? name }
-        var isLandable: Bool { type == "Moon" || type == "Rocky Planet" }
+        var isLandable: Bool { type == "Moon" || type == "Rocky Planet" || type == "Dwarf Planet" }
 
         fileprivate let orbit: Orbit
 
@@ -70,6 +70,7 @@ enum OrbitCatalog {
     fileprivate enum Orbit {
         case fixed(SpacePoint)
         case solar(Elements, rates: Elements, correction: AnomalyCorrection? = nil)
+        case minor(Elements, period: Double)
         case moon(parent: String, period: Double, cosine: SpacePoint, sine: SpacePoint)
         case satellite(parent: String, radius: Double, period: Double, inclination: Double, phase: Double)
 
@@ -84,7 +85,7 @@ enum OrbitCatalog {
             switch self {
             case .fixed: return nil
             case let .solar(_, rates, _): return 360 * 36_525 / abs(rates.longitude - rates.perihelion)
-            case let .moon(_, period, _, _), let .satellite(_, _, period, _, _): return period
+            case let .minor(_, period), let .moon(_, period, _, _), let .satellite(_, _, period, _, _): return period
             }
         }
 
@@ -97,6 +98,8 @@ enum OrbitCatalog {
                 let t = (day - 10_957.5) / 36_525 // Julian centuries from J2000
                 let elements = epoch.advanced(by: rates, centuries: t)
                 return elements.position(meanAnomaly: elements.longitude - elements.perihelion + (correction?.degrees(at: t) ?? 0))
+            case let .minor(elements, period):
+                return elements.position(meanAnomaly: elements.longitude - elements.perihelion + daysFrom2022 / period * 360)
             case let .moon(_, period, cosine, sine):
                 let phase = daysFrom2022.truncatingRemainder(dividingBy: period) / period * 2 * .pi
                 return cosine * cos(phase) + sine * sin(phase)
@@ -187,12 +190,13 @@ enum OrbitCatalog {
             let parent = destination.orbit.parent.map { centers[$0]! } ?? .zero
             centers[destination.name] = parent + destination.orbit.position(on: Double(day))
         }
-        // Earth's heliocentric elements describe the Earth–Moon barycenter.
-        let earth = centers["Earth"]!
-        let moon = centers["The Moon"]!
-        let offset = (moon - earth) * 0.01215
-        centers["Earth"] = earth - offset
-        centers["The Moon"] = moon - offset
+        // The heliocentric elements for these pairs describe their barycenters.
+        for (primary, moon, massFraction) in [("Earth", "The Moon", 0.01215), ("Pluto", "Charon", 0.10854)] {
+            guard let primaryCenter = centers[primary], let moonCenter = centers[moon] else { continue }
+            let offset = (moonCenter - primaryCenter) * massFraction
+            centers[primary] = primaryCenter - offset
+            centers[moon] = moonCenter - offset
+        }
         return centers
     }
 
@@ -289,7 +293,11 @@ enum OrbitCatalog {
                            rates: Elements(0.00006447, 0.00000818, 0.00022400, 218.46515314, 0.01009938, -0.00606302),
                            correction: AnomalyCorrection(-0.00041348, 0.68346318, -0.10162547, 7.67025))),
         Destination("Triton", 1353.4, "Moon", 0xc0c0c0,
-                    .moon(parent: "Neptune", period: 5.876854, cosine: SpacePoint(290619, 195380, -56723), sine: SpacePoint(90784, -213056, -268737)))
+                    .moon(parent: "Neptune", period: 5.876854, cosine: SpacePoint(290619, 195380, -56723), sine: SpacePoint(90784, -213056, -268737))),
+        Destination("Pluto", 1188.3, "Dwarf Planet", 0xa0522d,
+                    .minor(Elements(39.744330756, 0.249934799, 17.1108264, 271.1008258, 225.5196852, 110.3008575), period: 91518.9881)),
+        Destination("Charon", 606, "Moon", 0xc0c0c0,
+                    .moon(parent: "Pluto", period: 6.38723, cosine: SpacePoint(-10938, -15311, -5473), sine: SpacePoint(-9370, 544, 17203)))
     ]
 
     static let landableDestinations = destinations.filter(\.isLandable)

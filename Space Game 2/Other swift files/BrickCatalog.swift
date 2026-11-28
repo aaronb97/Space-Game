@@ -2,7 +2,7 @@ import Foundation
 
 struct BrickDefinition {
     enum Rule {
-        case none, fixed, floor, leftWall, noSameType, sameTypeOnly
+        case none, fixed, floor, leftWall, noSameType, sameTypeOnly, lockedAfterPlacement, perishable
     }
 
     let destination: String
@@ -12,6 +12,8 @@ struct BrickDefinition {
     let color: Int
 
     var name: String { destination == "The Moon" ? "Moon Brick" : "\(destination) Brick" }
+    var canMoveAfterPlacement: Bool { rule != .lockedAfterPlacement }
+    var shelfLife: TimeInterval? { rule == .perishable ? 72 * 3_600 : nil }
 
     init(_ destination: String, _ baseReward: Int, _ mask: [String], _ rule: Rule = .none, color: Int? = nil) {
         self.destination = destination
@@ -42,6 +44,8 @@ struct BrickDefinition {
         case .leftWall: return "Must touch the left wall"
         case .noSameType: return "Keep edges away from another of this type"
         case .sameTypeOnly: return "Edges may touch only bricks of this type"
+        case .lockedAfterPlacement: return "Cannot be moved once placed"
+        case .perishable: return "Expires 72 hours after placement"
         }
     }
 
@@ -84,6 +88,8 @@ enum BrickCatalog {
         BrickDefinition("Titania", 61, ["XXXXX", "XXXXX", "XXXXX"], .floor, color: 0x52b3c7),
         BrickDefinition("Oberon", 60, ["XXXXX", "XX.XX", "XX..."], color: 0x5d9dab),
         BrickDefinition("Triton", 80, ["XXXXX", "XXXXX", "X....", "X...."], .floor, color: 0x7d9be5),
+        BrickDefinition("Pluto", 90, ["..XXX", "..X..", "XXX.."], .lockedAfterPlacement),
+        BrickDefinition("Charon", 90, ["X..", "XXX"], .perishable, color: 0xc0947c),
     ]
     static let byDestination = Dictionary(uniqueKeysWithValues: bricks.map { ($0.destination, $0) })
 }
