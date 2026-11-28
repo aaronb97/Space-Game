@@ -79,10 +79,13 @@ struct DailyCargoOffer: Codable {
     private(set) var destination: String
     private(set) var payout: Int
     private var rerollsUsed = 0
-    private(set) var claimed = false
+    private var claimed = false
+    private var skipped: Bool?
     private var offeredTypes: Set<String>
     private var rejectedOffersWereUnplaceable: Bool?
     private var fitAwareFinalDraw: Bool?
+
+    var isResolved: Bool { claimed || skipped == true }
 
     func rerollsRemaining(allowance: Int) -> Int { max(0, allowance - rerollsUsed) }
 
@@ -105,7 +108,7 @@ struct DailyCargoOffer: Codable {
                                                    payoutFor: (BrickDefinition) -> Int,
                                                    random: inout R) -> Bool {
         let remaining = rerollsRemaining(allowance: allowance)
-        guard !claimed, remaining > 0, let current = BrickCatalog.byDestination[destination] else { return false }
+        guard !isResolved, remaining > 0, let current = BrickCatalog.byDestination[destination] else { return false }
         let isFinal = remaining == 1 && rerollsUsed > 0
         let currentIsUnplaceable = !bay.canFit(current)
         if isFinal, fitAwareFinalDraw == nil {
@@ -129,6 +132,7 @@ struct DailyCargoOffer: Codable {
     }
 
     mutating func markClaimed() { claimed = true }
+    mutating func markSkipped() { skipped = true }
 }
 
 struct GameProgress: Codable {
@@ -254,7 +258,7 @@ struct GameProgress: Codable {
         let day = OrbitCatalog.day(containing: date)
         guard let flight, flight.startedAt <= date, date < flight.arrivesAt,
               day >= (latestCargoDay ?? day), !isCargoLoadingBlocked else { return false }
-        return offer(on: day)?.claimed != true
+        return offer(on: day)?.isResolved != true
     }
 
     func availableCargoOffer(at date: Date) -> DailyCargoOffer? {
@@ -323,6 +327,13 @@ struct GameProgress: Codable {
                                     payoutFor: quotedPayout(for:), random: &random)
         dailyOffer = offer
         return replaced
+    }
+
+    mutating func skipOffer(id: UUID, at date: Date) -> Bool {
+        guard let offer = offer(on: OrbitCatalog.day(containing: date)), offer.id == id, !offer.isResolved,
+              offer.rerollsRemaining(allowance: level(.rerolls)) == 0 else { return false }
+        dailyOffer?.markSkipped()
+        return true
     }
 
     mutating func loadBrick<R: RandomNumberGenerator>(offerID: UUID, rotation: Int, anchor: CargoCell,

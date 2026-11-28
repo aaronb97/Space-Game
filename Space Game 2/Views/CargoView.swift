@@ -67,6 +67,7 @@ class ScrollPanelView: UIScrollView {
                          balance: Int, purchase: @escaping () -> Void) {
         let price = upgrade.price(at: level)
         let canAfford = price.map { balance >= $0 } ?? false
+        let priceFontSize: CGFloat = (price ?? 0) >= 100 ? 8 : 10
         let name = UILabel()
         name.text = title
         name.font = .boldSystemFont(ofSize: 19)
@@ -96,7 +97,7 @@ class ScrollPanelView: UIScrollView {
             square.isAccessibilityElement = false
             square.text = isNext ? price?.formatted() : nil
             square.textColor = canAfford ? .systemTeal : .lightGray
-            square.font = .monospacedDigitSystemFont(ofSize: 10, weight: .semibold)
+            square.font = .monospacedDigitSystemFont(ofSize: priceFontSize, weight: .semibold)
             square.textAlignment = .center
             square.adjustsFontSizeToFitWidth = true
             square.minimumScaleFactor = 0.65
@@ -346,7 +347,7 @@ final class CargoView: ScrollPanelView {
         let details = UIStackView(arrangedSubviews: [name])
         details.axis = .vertical
         details.spacing = 2
-        let payoutText = "Deliver for \(payout.formatted())"
+        let payoutText = "Delivery reward: \(payout.formatted()) space money"
         if let deliverID {
             let deliver = UIButton(type: .system)
             deliver.setTitle(payoutText, for: .normal)
@@ -395,9 +396,9 @@ final class CargoView: ScrollPanelView {
     }
 
     private func rerollButton(remaining: Int, action: @escaping () -> Void) -> UIButton {
-        let button = iconButton("dice", label: "Reroll brick", action: action)
-        button.isEnabled = remaining > 0
-        button.accessibilityValue = "\(remaining) remaining"
+        let label = remaining > 0 ? "Reroll brick" : "Skip today’s brick"
+        let button = iconButton("dice", label: label, action: action)
+        button.accessibilityValue = "\(remaining) rerolls remaining"
 
         let badge = UILabel()
         badge.text = String(remaining)

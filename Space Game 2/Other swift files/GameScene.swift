@@ -173,7 +173,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
                 DispatchQueue.main.async { self?.scheduleFlightNotifications() }
             }
         case cancelButton:
-            showPanel(.flight)
+            openFlight()
         default:
             break
         }
@@ -181,6 +181,11 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
     @objc private func tapFlightPanel() {
         openCourse()
+    }
+
+    func openFlight() {
+        guard panel != .flight else { return }
+        showPanel(.flight)
     }
 
     @discardableResult
@@ -197,8 +202,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         let previous = panel
         panel = newPanel
         goButton.isHidden = true
-        cancelButton.isHidden = panel == .flight
-        cancelButton.setTitle(panel == .course ? "Cancel" : "Back", for: .normal)
+        cancelButton.isHidden = panel != .course
         updateCourseControls(at: gameDate)
         consoleView.show(panel)
         if panel != .course { planetSelection = nil }
@@ -217,7 +221,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
             consoleBottom.constant = -125
         case .cargo, .upgrades:
             consoleHeight.constant = min(620, view.bounds.height * 0.77)
-            consoleBottom.constant = -72
+            consoleBottom.constant = -25
         }
         guard previous == .flight, panel != .flight else {
             view.layoutIfNeeded()
@@ -704,8 +708,11 @@ extension GameScene {
         let now = gameDate
         refresh(at: now, updateStatus: true)
         guard case .offer(let displayed, _) = consoleView.cargoView.selection, displayed == id,
-              let offer = currentCargoOffer, offer.id == id,
-              offer.rerollsRemaining(allowance: progress.level(.rerolls)) > 0 else { return }
+              let offer = progress.availableCargoOffer(at: now), offer.id == id else { return }
+        guard offer.rerollsRemaining(allowance: progress.level(.rerolls)) > 0 else {
+            confirmSkipCargo(id)
+            return
+        }
         var random = SystemRandomNumberGenerator()
         let replaced = progress.rerollOffer(id: id, at: now, reachable: reachableBodies, random: &random)
         // An unsuccessful final reroll may still have committed its 50/50 choice.
@@ -715,6 +722,24 @@ extension GameScene {
         } else {
             refreshCargo(notice: "No new eligible brick right now. Your reroll is still available.")
         }
+    }
+
+    private func confirmSkipCargo(_ id: UUID) {
+        guard let controller = view?.window?.rootViewController, controller.presentedViewController == nil else { return }
+        let alert = UIAlertController(title: "Skip today’s brick?",
+                                      message: "You’re out of rerolls. Your next chance to collect a brick is tomorrow.",
+                                      preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Skip Today", style: .destructive) { [weak self] _ in
+            guard let self else { return }
+            let now = self.gameDate
+            self.refresh(at: now, updateStatus: true)
+            guard self.progress.skipOffer(id: id, at: now) else { return }
+            self.progress.save()
+            self.updateCourseControls(at: now)
+            self.editCargo(.inventory, notice: "Skipped today’s brick.")
+        })
+        controller.present(alert, animated: true)
     }
 
     func rotateCargoClockwise(count: Int) {
