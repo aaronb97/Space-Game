@@ -441,8 +441,14 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         guard let bonus = progress.claimBoost(at: now) else { return }
         progress.save()
         scheduleFlightNotifications()
-        let increase = bonus.formatted(.percent.precision(.significantDigits(1...3)))
-        consoleView.setNotification(bonus == 1 ? "Speed doubled" : "Speed increased by \(increase)")
+        let multiplier = 1 + bonus
+        let message: String
+        switch multiplier {
+        case 2: message = "Speed doubled"
+        case 3: message = "Speed tripled"
+        default: message = "Speed boosted by \(multiplier.formatted(.number.precision(.fractionLength(2))))"
+        }
+        consoleView.setNotification(message)
         updateConsole(at: now)
     }
 

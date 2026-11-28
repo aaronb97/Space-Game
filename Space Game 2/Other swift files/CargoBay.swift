@@ -78,7 +78,6 @@ struct CargoBay {
         let cells = shape.offsetsFromAnchor.map { anchor + $0 }
         guard cells.allSatisfy({ contains($0) && occupancy[$0] == nil }) else { return false }
         if brick.rule == .floor && !cells.contains(where: { $0.y == 0 }) { return false }
-        if brick.rule == .leftWall && !cells.contains(where: { $0.x == 0 }) { return false }
         if brick.rule == .surroundedByMoons && !hasMoonSurround(for: brick, shape: shape, at: anchor) { return false }
         if let incompatibleNeighbor = brick.incompatibleNeighbor,
            cells.contains(where: { cell in

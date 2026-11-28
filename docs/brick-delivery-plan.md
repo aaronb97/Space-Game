@@ -107,7 +107,7 @@ The **24 designs** cover the four rocky planets and 20 moons across the solar sy
 
 Start with rectangles and small notches. Most bricks use at most one additional rule, and several moon bricks fill narrow gaps that larger ones leave behind. Dimensions are width × height in full units. Allow quarter-turns unless a row says **fixed**. Mirroring is unavailable. The diagrams show the default orientation.
 
-![All 24 brick footprints in default orientation. Every small square is a half-unit subcell.](brick-footprints.svg)
+![Current brick footprints in default orientation. Each square represents one cargo cell.](brick-footprints.svg)
 
 ### Earth, the Moon, and the inner planets
 

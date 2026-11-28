@@ -2,8 +2,8 @@ import Foundation
 
 struct BrickDefinition {
     enum Rule {
-        case none, fixed, floor, leftWall, noSameType, sameTypeOnly, lockedAfterPlacement, perishable
-        case explosive, rare, blocksLoading, reducesBoost
+        case none, fixed, floor, noSameType, sameTypeOnly, lockedAfterPlacement, perishable
+        case explosive, rare, blocksLoading, reducesBoost, increasesBoost
         case surroundedByMoons
     }
 
@@ -74,7 +74,6 @@ struct BrickDefinition {
             if let incompatibleNeighbor { return "Fixed orientation. Cannot touch \(incompatibleNeighbor), even at a corner." }
             return "Fixed orientation"
         case .floor: return "Must touch the floor"
-        case .leftWall: return "Must touch the left wall"
         case .noSameType: return "Keep edges away from another of this type"
         case .sameTypeOnly: return "Edges may touch only bricks of this type"
         case .lockedAfterPlacement: return "Cannot be moved once placed"
@@ -83,6 +82,7 @@ struct BrickDefinition {
         case .rare: return "One-tenth the usual offer weight"
         case .blocksLoading: return "Blocks new brick placement while aboard"
         case .reducesBoost: return "Each Sedna brick aboard halves the speed added by a boost"
+        case .increasesBoost: return "Each Mercury brick aboard adds 0.25× to the boost multiplier"
         case .surroundedByMoons: return "Every outside edge must touch \(destination) moon bricks"
         }
     }
@@ -105,7 +105,7 @@ enum BrickCatalog {
     static let bricks = [
         BrickDefinition("Earth", 5, ["XXX", "XXX"], .fixed),
         BrickDefinition("The Moon", 10, ["X", "X"]),
-        BrickDefinition("Mercury", 15, ["XX", "XX", "XX", "XX"], .leftWall),
+        BrickDefinition("Mercury", 15, ["XX", "XX", "XX", "XX"], .increasesBoost),
         BrickDefinition("Venus", 14, ["XX.", "XX.", "XXX"], collectionWindow: .morning),
         BrickDefinition("Mars", 19, [".XXX", "XXXX", ".XXX"], .floor),
         BrickDefinition("Phobos", 18, ["XX"], .fixed, color: 0x787878, incompatibleNeighbor: "Deimos"),
@@ -116,7 +116,7 @@ enum BrickCatalog {
         BrickDefinition("Jupiter", 110, ["XXXX", "XXXX", "XXXX", "XXXX"], .surroundedByMoons),
         BrickDefinition("Io", 28, ["XX", "XX", "X."], color: 0xe9ac6e),
         BrickDefinition("Europa", 29, ["XX", "XX"], color: 0xf6ddbc),
-        BrickDefinition("Ganymede", 31, ["XXXX", "XXXX", "XX..", "XX.."], color: 0xc69269),
+        BrickDefinition("Ganymede", 31, ["XXX", "XXX", "XX."], color: 0xc69269),
         BrickDefinition("Callisto", 30, ["XXX", "XXX"], color: 0x9b7051),
 
         // Saturn's moons use cream, sand, and gold.
@@ -133,9 +133,9 @@ enum BrickCatalog {
         BrickDefinition("Uranus", 150, ["XXXX", "XXXX", "XXXX", "XXXX"], .surroundedByMoons),
         BrickDefinition("Miranda", 56, ["XX.", "XXX", ".XX"], color: 0x7cc9d3),
         BrickDefinition("Ariel", 57, ["XXX", "XXX"], color: 0xb0e7eb),
-        BrickDefinition("Umbriel", 57, ["X..X", "XXXX", "XXXX"], color: 0x478791),
-        BrickDefinition("Titania", 61, ["XXXXX", "XXXXX", "XXXXX"], color: 0x52b3c7),
-        BrickDefinition("Oberon", 60, ["XXXXX", "XX.XX", "XX..."], color: 0x5d9dab),
+        BrickDefinition("Umbriel", 57, ["X..X", "XXXX"], color: 0x478791),
+        BrickDefinition("Titania", 61, ["XXXX", "XXXX"], color: 0x52b3c7),
+        BrickDefinition("Oberon", 60, ["XXXX", "X.XX", "X..."], color: 0x5d9dab),
         BrickDefinition("Neptune", 170, ["XXXX", "XXXX", "XXXX", "XXXX"], .surroundedByMoons),
         BrickDefinition("Triton", 80, ["XXXXX", "X....", "X....", "X....", "X...."], color: 0x7d9be5),
         BrickDefinition("Pluto", 90, ["..XXX", "..X..", "XXX.."], .lockedAfterPlacement),

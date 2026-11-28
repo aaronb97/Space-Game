@@ -231,7 +231,8 @@ struct GameProgress: Codable {
     mutating func claimBoost(at date: Date) -> Double? {
         guard canBoost(at: date) else { return nil }
         let sednaCount = cargo.lazy.filter { $0.definition.rule == .reducesBoost }.count
-        let bonus = pow(0.5, Double(sednaCount))
+        let mercuryCount = cargo.lazy.filter { $0.definition.rule == .increasesBoost }.count
+        let bonus = pow(0.5, Double(sednaCount)) + 0.25 * Double(mercuryCount)
         flight?.boost(at: date, multiplier: 1 + bonus)
         markBoostDay(OrbitCatalog.day(containing: date))
         return bonus
