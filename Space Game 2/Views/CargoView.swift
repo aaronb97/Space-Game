@@ -312,8 +312,8 @@ final class CargoView: ScrollPanelView {
         var controls: [UIView] = [details]
         let rotations = definition.rotations.count
         if rotations > 1 {
-            controls.append(iconButton("rotate.right", label: "Rotate brick") { [weak scene] in
-                scene?.rotateCargo(count: rotations)
+            controls.append(iconButton("rotate.right", label: "Rotate brick clockwise") { [weak scene] in
+                scene?.rotateCargoClockwise(count: rotations)
             })
         }
         let header = UIStackView(arrangedSubviews: controls + trailing)

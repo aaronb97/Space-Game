@@ -692,10 +692,11 @@ extension GameScene {
         }
     }
 
-    func rotateCargo(count: Int) {
+    func rotateCargoClockwise(count: Int) {
+        // Saved rotation indices follow the catalog's counterclockwise order.
         switch consoleView.cargoView.selection {
-        case .offer(let id, let rotation): editCargo(.offer(id, (rotation + 1) % count))
-        case .move(let id, let rotation): editCargo(.move(id, (rotation + 1) % count))
+        case .offer(let id, let rotation): editCargo(.offer(id, (rotation + count - 1) % count))
+        case .move(let id, let rotation): editCargo(.move(id, (rotation + count - 1) % count))
         case .inventory: break
         }
     }
