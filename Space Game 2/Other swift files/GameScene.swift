@@ -446,7 +446,9 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         switch multiplier {
         case 2: message = "Speed doubled"
         case 3: message = "Speed tripled"
-        default: message = "Speed boosted by \(multiplier.formatted(.number.precision(.fractionLength(2))))"
+        default:
+            let formatted = multiplier.formatted(.number.precision(.fractionLength(0...2)))
+            message = "Speed boosted by \(formatted)x"
         }
         consoleView.setNotification(message)
         updateConsole(at: now)
@@ -817,6 +819,7 @@ extension GameScene {
             case .cargo: title = "Cargo bay"
             case .radar: title = "Radar"
             case .engine: title = "Engine"
+            case .speedBoost: title = "Speed boost"
             case .rerolls: title = "Rerolls"
             case .flotationDevice: title = "Flotation device"
             }
@@ -851,6 +854,10 @@ extension GameScene {
             let current = formatSpeed(GameProgress.engineSpeed(level: level))
             let next = formatSpeed(GameProgress.engineSpeed(level: nextLevel))
             return "Next upgrade: increase base speed from \(current) to \(next)"
+        case .speedBoost:
+            let current = GameProgress.baseBoostMultiplier(level: level).formatted()
+            let next = GameProgress.baseBoostMultiplier(level: nextLevel).formatted()
+            return "Next upgrade: increase base boost from \(current)× to \(next)×"
         case .rerolls:
             return "Next upgrade: increase rerolls per offer from \(level) to \(nextLevel)"
         case .flotationDevice:

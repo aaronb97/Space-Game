@@ -33,13 +33,14 @@ struct Flight: Codable {
 }
 
 enum ShipUpgrade: String, CaseIterable, Codable {
-    case cargo, radar, engine, rerolls, flotationDevice
+    case cargo, radar, engine, speedBoost, rerolls, flotationDevice
 
     private var prices: [Int] {
         switch self {
         case .cargo: return [10, 25, 40, 65, 100]
         case .radar: return [10, 25, 40, 65, 100, 145, 200, 265]
         case .engine: return [10, 20, 35, 50, 70, 95, 120, 150, 185, 225]
+        case .speedBoost: return [125, 200, 300, 400]
         case .rerolls: return [15, 30, 50, 75, 105]
         case .flotationDevice: return [100]
         }
@@ -179,6 +180,7 @@ struct GameProgress: Codable {
 
     func level(_ upgrade: ShipUpgrade) -> Int { upgrades[upgrade, default: 0] }
     static func engineSpeed(level: Int) -> Double { 50_000 * pow(1.5, Double(level)) }
+    static func baseBoostMultiplier(level: Int) -> Double { 2 + 0.25 * Double(level) }
     var departureSpeed: Double { Self.engineSpeed(level: level(.engine)) }
     var bay: CargoBay { CargoBay(level: level(.cargo), bricks: cargo) }
     var isCargoLoadingBlocked: Bool { cargo.contains { $0.definition.rule == .blocksLoading } }
@@ -232,7 +234,8 @@ struct GameProgress: Codable {
         guard canBoost(at: date) else { return nil }
         let sednaCount = cargo.lazy.filter { $0.definition.rule == .reducesBoost }.count
         let mercuryCount = cargo.lazy.filter { $0.definition.rule == .increasesBoost }.count
-        let bonus = pow(0.5, Double(sednaCount)) + 0.25 * Double(mercuryCount)
+        let baseBonus = Self.baseBoostMultiplier(level: level(.speedBoost)) - 1
+        let bonus = baseBonus * pow(0.5, Double(sednaCount)) + 0.25 * Double(mercuryCount)
         flight?.boost(at: date, multiplier: 1 + bonus)
         markBoostDay(OrbitCatalog.day(containing: date))
         return bonus
