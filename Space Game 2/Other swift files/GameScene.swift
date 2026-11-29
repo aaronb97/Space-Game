@@ -76,8 +76,6 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         createStarfield()
         setupControls(in: view)
         refresh(at: gameDate, updateStatus: true)
-        notificationCenter.removePendingNotificationRequests(withIdentifiers: ["Speed Boost"])
-        notificationCenter.removeDeliveredNotifications(withIdentifiers: ["Speed Boost"])
         scheduleFlightNotifications()
     }
 
@@ -342,7 +340,9 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     func resume() {
         guard consoleView != nil else { return }
         lastFrameTime = nil
-        refresh(at: gameDate, updateStatus: true)
+        let now = gameDate
+        refresh(at: now, updateStatus: true)
+        BoostReminder.schedule(for: progress, at: now)
     }
 
     private func refresh(at now: Date, updateStatus: Bool, animationDuration: TimeInterval = 0) {
@@ -494,21 +494,12 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     }
 
     private func scheduleFlightNotifications() {
-        notificationCenter.removePendingNotificationRequests(withIdentifiers: [arrivalNotification])
         let now = gameDate
+        BoostReminder.schedule(for: progress, at: now)
+        notificationCenter.removePendingNotificationRequests(withIdentifiers: [arrivalNotification])
         guard let flight = progress.flight else { return }
-        scheduleNotification(arrivalNotification, title: "You have landed on \(flight.destination)", at: flight.arrivesAt, now: now)
-    }
-
-    private func scheduleNotification(_ identifier: String, title: String, at date: Date, now: Date) {
-        let interval = date.timeIntervalSince(now)
-        guard interval > 0 else { return }
-
-        let content = UNMutableNotificationContent()
-        content.title = title
-        content.sound = .default
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
-        notificationCenter.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
+        notificationCenter.scheduleNotification(arrivalNotification, title: "You have landed on \(flight.destination)",
+                                                after: flight.arrivesAt.timeIntervalSince(now))
     }
 
     private func renderMap() {

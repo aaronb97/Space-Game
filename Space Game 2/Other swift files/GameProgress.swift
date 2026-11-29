@@ -226,16 +226,24 @@ struct GameProgress: Codable {
         return true
     }
 
-    func canBoost(at date: Date) -> Bool {
+    func canBoost(at date: Date, in timeZone: TimeZone = .autoupdatingCurrent) -> Bool {
         guard let flight, flight.startedAt <= date, date < flight.arrivesAt else { return false }
-        return OrbitCatalog.day(containing: date) > (boostUsedThrough ?? Int.min)
+        return OrbitCatalog.day(containing: date, in: timeZone) > (boostUsedThrough ?? Int.min)
     }
 
-    func nextBoostBoundary(after date: Date) -> Date {
-        let calendar = Calendar.autoupdatingCurrent
-        let currentDay = OrbitCatalog.day(containing: date)
+    func nextBoostBoundary(after date: Date, calendar: Calendar = .autoupdatingCurrent) -> Date {
+        let currentDay = OrbitCatalog.day(containing: date, in: calendar.timeZone)
         let days = max(currentDay, boostUsedThrough ?? currentDay) - currentDay + 1
         return calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: date)) ?? date
+    }
+
+    func nextBoostReminder(after date: Date, calendar: Calendar = .autoupdatingCurrent) -> Date? {
+        guard flight != nil else { return nil }
+        let start = canBoost(at: date, in: calendar.timeZone) ? date : nextBoostBoundary(after: date, calendar: calendar)
+        let evening = DateComponents(hour: 20, minute: 0, second: 0)
+        guard let reminder = calendar.nextDate(after: start, matching: evening, matchingPolicy: .strict),
+              canBoost(at: reminder, in: calendar.timeZone) else { return nil }
+        return reminder
     }
 
     mutating func claimBoost(at date: Date) -> Double? {
