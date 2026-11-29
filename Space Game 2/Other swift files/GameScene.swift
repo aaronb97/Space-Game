@@ -6,7 +6,11 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     enum Panel { case flight, course, cargo, upgrades }
 
     private let notificationCenter = UNUserNotificationCenter.current()
+#if DEBUG
+    private let arrivalNotification = "Landed.Dev"
+#else
     private let arrivalNotification = "Landed"
+#endif
     private var mapCamera = MapCamera()
     private var cameraReturn: (camera: MapCamera, beganAt: TimeInterval)?
     private var mapNeedsRender = true

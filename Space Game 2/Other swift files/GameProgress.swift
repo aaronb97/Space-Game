@@ -140,7 +140,11 @@ struct GameProgress: Codable {
         case loaded, exploded(destroyedCount: Int)
     }
 
+#if DEBUG
+    private static let saveKey = "spaceGame.brickDelivery.dev.v2"
+#else
     private static let saveKey = "spaceGame.brickDelivery.v2"
+#endif
 
     private(set) var dockedAt = OrbitCatalog.startingDestination
     private(set) var dockDirection = SpacePoint(0, 1, 0)

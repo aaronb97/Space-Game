@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		03658986AB4E4449A4F2AC12 /* GameProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8318F364F17B49B7A5D3515B /* GameProgress.swift */; };
+		21B65873B43B4320B7E9D380 /* MapCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C2EF98A963140DA8E103963 /* MapCamera.swift */; };
+		3CE0C38F0D3542B1B2F9638F /* OrbitCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A381FFA906B04A2E966D5782 /* OrbitCatalog.swift */; };
 		4E0B8FC322456AF5006402FA /* Planet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E0B8FC222456AF5006402FA /* Planet.swift */; };
 		4E10BFDF22624761009255A1 /* PlanetLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E10BFDE22624761009255A1 /* PlanetLabel.swift */; };
 		4E294706225BD45800CF996B /* Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E294705225BD45800CF996B /* Extensions.swift */; };
@@ -17,9 +20,6 @@
 		4ECFDEEB22447B2E002457BC /* GameScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ECFDEEA22447B2E002457BC /* GameScene.swift */; };
 		4ECFDEED22447B2E002457BC /* GameViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ECFDEEC22447B2E002457BC /* GameViewController.swift */; };
 		4ECFDEF522447B31002457BC /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 4ECFDEF322447B31002457BC /* LaunchScreen.storyboard */; };
-		3CE0C38F0D3542B1B2F9638F /* OrbitCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A381FFA906B04A2E966D5782 /* OrbitCatalog.swift */; };
-		03658986AB4E4449A4F2AC12 /* GameProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8318F364F17B49B7A5D3515B /* GameProgress.swift */; };
-		21B65873B43B4320B7E9D380 /* MapCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C2EF98A963140DA8E103963 /* MapCamera.swift */; };
 		8E40FDB4A7954A3AAC68B6C2 /* OrbitTrailLayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E4978BE09B7433BA52FD151 /* OrbitTrailLayer.swift */; };
 		97CFB5143DF548B1A4200001 /* BrickCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97CFB5143DF548B1A4100001 /* BrickCatalog.swift */; };
 		97CFB5143DF548B1A4200002 /* CargoBay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97CFB5143DF548B1A4100002 /* CargoBay.swift */; };
@@ -27,6 +27,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		1C2EF98A963140DA8E103963 /* MapCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapCamera.swift; sourceTree = "<group>"; };
 		4E0B8FC222456AF5006402FA /* Planet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Planet.swift; sourceTree = "<group>"; };
 		4E10BFDE22624761009255A1 /* PlanetLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanetLabel.swift; sourceTree = "<group>"; };
 		4E294705225BD45800CF996B /* Extensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Extensions.swift; sourceTree = "<group>"; };
@@ -39,13 +40,12 @@
 		4ECFDEEC22447B2E002457BC /* GameViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameViewController.swift; sourceTree = "<group>"; };
 		4ECFDEF422447B31002457BC /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		4ECFDEF622447B31002457BC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		A381FFA906B04A2E966D5782 /* OrbitCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitCatalog.swift; sourceTree = "<group>"; };
-		8318F364F17B49B7A5D3515B /* GameProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameProgress.swift; sourceTree = "<group>"; };
-		1C2EF98A963140DA8E103963 /* MapCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapCamera.swift; sourceTree = "<group>"; };
 		5E4978BE09B7433BA52FD151 /* OrbitTrailLayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitTrailLayer.swift; sourceTree = "<group>"; };
+		8318F364F17B49B7A5D3515B /* GameProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameProgress.swift; sourceTree = "<group>"; };
 		97CFB5143DF548B1A4100001 /* BrickCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrickCatalog.swift; sourceTree = "<group>"; };
 		97CFB5143DF548B1A4100002 /* CargoBay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CargoBay.swift; sourceTree = "<group>"; };
 		97CFB5143DF548B1A4100003 /* CargoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CargoView.swift; sourceTree = "<group>"; };
+		A381FFA906B04A2E966D5782 /* OrbitCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitCatalog.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -362,7 +362,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 19;
+				CURRENT_PROJECT_VERSION = 22;
 				DEVELOPMENT_TEAM = SZ3Q2Y73R2;
 				INFOPLIST_FILE = "Space Game 2/Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -373,7 +373,6 @@
 				MARKETING_VERSION = 0.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.aaronbecker.Space-Game-3";
 				PRODUCT_NAME = "$(TARGET_NAME)";
-
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -384,7 +383,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 19;
+				CURRENT_PROJECT_VERSION = 22;
 				DEVELOPMENT_TEAM = SZ3Q2Y73R2;
 				INFOPLIST_FILE = "Space Game 2/Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -395,7 +394,6 @@
 				MARKETING_VERSION = 0.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.aaronbecker.Space-Game-3";
 				PRODUCT_NAME = "$(TARGET_NAME)";
-
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
