@@ -284,7 +284,9 @@ final class CargoView: ScrollPanelView {
                     tile.layer.borderColor = UIColor.black.cgColor
                 }
                 if valid {
-                    tile.addSubview(anchorMarker(in: tile.bounds))
+                    let marker = anchorMarker(in: tile.bounds)
+                    tile.addSubview(marker)
+                    addCargoPulse(to: marker.layer, colorKeyPath: "backgroundColor")
                 } else if let brick, brick.anchor == cell {
                     tile.setTitle(String(brick.definition.name.prefix(2)), for: .normal)
                     tile.setTitleColor(.black, for: .normal)
@@ -448,6 +450,18 @@ private func cargoCellFrame(_ cell: CargoCell, rows: Int, cellSize: CGFloat) -> 
            width: cellSize, height: cellSize)
 }
 
+private func addCargoPulse(to layer: CALayer, colorKeyPath: String) {
+    guard !UIAccessibility.isReduceMotionEnabled else { return }
+    let pulse = CABasicAnimation(keyPath: colorKeyPath)
+    pulse.fromValue = UIColor.white.cgColor
+    pulse.toValue = UIColor.gray.cgColor
+    pulse.duration = 1.5
+    pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+    pulse.autoreverses = true
+    pulse.repeatCount = .infinity
+    layer.add(pulse, forKey: "cargoPulse")
+}
+
 private final class BrickShapeView: UIView {
     private let shape: CargoShape
     private let color: UIColor
@@ -524,15 +538,6 @@ private final class BrickShapeView: UIView {
         mask.fillColor = UIColor.black.cgColor
         highlight.mask = mask
         layer.addSublayer(highlight)
-
-        guard !UIAccessibility.isReduceMotionEnabled else { return }
-        let pulse = CABasicAnimation(keyPath: "strokeColor")
-        pulse.fromValue = UIColor.white.cgColor
-        pulse.toValue = UIColor.gray.cgColor
-        pulse.duration = 1.5
-        pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        pulse.autoreverses = true
-        pulse.repeatCount = .infinity
-        highlight.add(pulse, forKey: "deliveryPulse")
+        addCargoPulse(to: highlight, colorKeyPath: "strokeColor")
     }
 }
