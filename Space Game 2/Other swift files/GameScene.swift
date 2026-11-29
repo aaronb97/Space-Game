@@ -5,6 +5,8 @@ import UserNotifications
 final class GameScene: SKScene, UIGestureRecognizerDelegate {
     enum Panel { case flight, course, cargo, upgrades }
 
+    private let cargoImpact = UIImpactFeedbackGenerator(style: .light)
+    private let successFeedback = UINotificationFeedbackGenerator()
     private let notificationCenter = UNUserNotificationCenter.current()
 #if DEBUG
     private let arrivalNotification = "Landed.Dev"
@@ -453,6 +455,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         let now = gameDate
         refresh(at: now, updateStatus: true)
         guard let bonus = progress.claimBoost(at: now) else { return }
+        successFeedback.notificationOccurred(.success)
         progress.save()
         scheduleFlightNotifications()
         let multiplier = 1 + bonus
@@ -772,6 +775,7 @@ extension GameScene {
             updateCourseControls(at: now)
             switch result {
             case .loaded:
+                cargoImpact.impactOccurred()
                 editCargo(.inventory)
             case .exploded(let destroyedCount):
                 let neighbors = destroyedCount == 1 ? "neighboring brick" : "neighboring bricks"
@@ -785,6 +789,7 @@ extension GameScene {
                       selected.anchor == cell, selected.rotation == rotation {
                 editCargo(.inventory)
             } else if progress.moveBrick(id: id, rotation: rotation, anchor: cell, at: now) {
+                cargoImpact.impactOccurred()
                 progress.save()
                 editCargo(.inventory)
             }
@@ -855,6 +860,7 @@ extension GameScene {
             upgrades.addUpgradeTrack(title, details: details, upgrade: upgrade, level: level,
                                      balance: progress.balance) { [weak self] in
                 guard let self, self.progress.purchase(upgrade, expectedLevel: level) else { return }
+                self.successFeedback.notificationOccurred(.success)
                 self.progress.save()
                 self.refresh(at: self.gameDate, updateStatus: true)
                 self.updateUpgrades()
