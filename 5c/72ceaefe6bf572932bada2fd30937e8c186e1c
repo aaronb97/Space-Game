@@ -1,0 +1,14 @@
+"Space Game 2/Info.plist"
+  h_58c8c93248027d 23-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5c72ceaefe6bf572932bada2fd30937e8c186e1c",
+  "prompts": {},
+  "humans": {
+    "h_58c8c93248027d": {
+      "author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
