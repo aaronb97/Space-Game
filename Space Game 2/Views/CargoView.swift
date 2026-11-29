@@ -286,7 +286,7 @@ final class CargoView: ScrollPanelView {
                 if valid {
                     let marker = anchorMarker(in: tile.bounds)
                     tile.addSubview(marker)
-                    addCargoPulse(to: marker.layer, colorKeyPath: "backgroundColor")
+                    addCargoPulse(on: marker.layer, keyPath: "opacity", from: 1.0, to: 0.08)
                 } else if let brick, brick.anchor == cell {
                     tile.setTitle(String(brick.definition.name.prefix(2)), for: .normal)
                     tile.setTitleColor(.black, for: .normal)
@@ -450,11 +450,11 @@ private func cargoCellFrame(_ cell: CargoCell, rows: Int, cellSize: CGFloat) -> 
            width: cellSize, height: cellSize)
 }
 
-private func addCargoPulse(to layer: CALayer, colorKeyPath: String) {
+private func addCargoPulse(on layer: CALayer, keyPath: String, from start: Any, to end: Any) {
     guard !UIAccessibility.isReduceMotionEnabled else { return }
-    let pulse = CABasicAnimation(keyPath: colorKeyPath)
-    pulse.fromValue = UIColor.white.cgColor
-    pulse.toValue = UIColor.gray.cgColor
+    let pulse = CABasicAnimation(keyPath: keyPath)
+    pulse.fromValue = start
+    pulse.toValue = end
     pulse.duration = 1.5
     pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
     pulse.autoreverses = true
@@ -538,6 +538,6 @@ private final class BrickShapeView: UIView {
         mask.fillColor = UIColor.black.cgColor
         highlight.mask = mask
         layer.addSublayer(highlight)
-        addCargoPulse(to: highlight, colorKeyPath: "strokeColor")
+        addCargoPulse(on: highlight, keyPath: "strokeColor", from: UIColor.white.cgColor, to: UIColor.gray.cgColor)
     }
 }
