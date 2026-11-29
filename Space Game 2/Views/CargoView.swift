@@ -45,9 +45,9 @@ class ScrollPanelView: UIScrollView {
         stack.addArrangedSubview(button)
     }
 
-    func addUpgradeHeader(balance: Int) {
+    func addPanelHeader(_ heading: String, balance: Int) {
         let title = UILabel()
-        title.text = "Upgrades"
+        title.text = heading
         title.font = .boldSystemFont(ofSize: 19)
         title.textColor = .white
 
@@ -158,10 +158,12 @@ final class CargoView: ScrollPanelView {
         let currentOffer = progress.availableCargoOffer(at: now)
         displayedOfferID = currentOffer?.id
         let bay = progress.bay
+        addPanelHeader("Cargo", balance: progress.balance)
         if let notice { addText(notice, color: .systemYellow) }
 
         var placement: (definition: BrickDefinition, rotation: Int, bay: CargoBay)?
         var selectedID: UUID?
+        var selectedDeliveryID: UUID?
         switch selection {
         case .inventory:
             if progress.isCargoLoadingBlocked {
@@ -198,9 +200,8 @@ final class CargoView: ScrollPanelView {
                 let close = iconButton("xmark", label: "Deselect brick") { [weak scene] in
                     scene?.editCargo(.inventory)
                 }
-                let canDeliver = progress.flight == nil && progress.dockedAt == brick.destination
-                addBrickHeader(brick.definition, payout: brick.payout, scene: scene,
-                               trailing: [trash, close], deliverID: canDeliver ? id : nil,
+                if progress.canDeliver(brick, at: now) { selectedDeliveryID = id }
+                addBrickHeader(brick.definition, payout: brick.payout, scene: scene, trailing: [trash, close],
                                allowsRotation: canMove, expiresAt: brick.expiresAt)
                 if !canMove, let rule = brick.definition.ruleDescription { addText(rule) }
             }
@@ -263,7 +264,8 @@ final class CargoView: ScrollPanelView {
             let shape = brick.placedShape
             let origin = brick.anchor - shape.anchorOffset
             let piece = BrickShapeView(shape: shape, color: UIColor(brick.definition.color),
-                                       cellSize: cellSize, selected: brick.id == selectedID)
+                                       cellSize: cellSize, selected: brick.id == selectedID,
+                                       deliverable: progress.canDeliver(brick, at: now))
             piece.frame.origin = CGPoint(x: CGFloat(origin.x) * cellSize,
                                          y: CGFloat(rows - origin.y - shape.height) * cellSize)
             grid.addSubview(piece)
@@ -290,6 +292,9 @@ final class CargoView: ScrollPanelView {
                 }
                 let name = brick?.definition.name ?? "Empty"
                 tile.accessibilityLabel = "\(name), column \(x + 1), row \(y + 1)"
+                if let brick, brick.anchor == cell, progress.canDeliver(brick, at: now) {
+                    tile.accessibilityValue = "Ready to deliver"
+                }
                 tile.accessibilityHint = valid ? "Places the selected brick" : nil
                 tile.addAction(UIAction { [weak scene] _ in scene?.tapCargoCell(cell, brick: brick?.id) }, for: .touchUpInside)
                 grid.addSubview(tile)
@@ -297,7 +302,9 @@ final class CargoView: ScrollPanelView {
         }
         scroll.contentOffset.x = horizontalOffset
         gridScroll = scroll
-        if case .offer = selection, placement != nil, !progress.cargo.isEmpty {
+        if let selectedDeliveryID {
+            addAction("Deliver Brick") { [weak scene] in scene?.deliver(selectedDeliveryID) }
+        } else if case .offer = selection, placement != nil, !progress.cargo.isEmpty {
             addAction("View stored cargo") { [weak scene] in scene?.editCargo(.inventory) }
         }
     }
@@ -336,7 +343,7 @@ final class CargoView: ScrollPanelView {
     }
 
     private func addBrickHeader(_ definition: BrickDefinition, payout: Int, scene: GameScene,
-                                trailing: [UIView], deliverID: UUID? = nil, allowsRotation: Bool = true,
+                                trailing: [UIView], allowsRotation: Bool = true,
                                 expiresAt: Date? = nil) {
         let name = UILabel()
         name.text = definition.name
@@ -347,24 +354,12 @@ final class CargoView: ScrollPanelView {
         let details = UIStackView(arrangedSubviews: [name])
         details.axis = .vertical
         details.spacing = 2
-        let payoutText = "Delivery reward: \(payout.formatted()) space money"
-        if let deliverID {
-            let deliver = UIButton(type: .system)
-            deliver.setTitle(payoutText, for: .normal)
-            deliver.setTitleColor(.systemTeal, for: .normal)
-            deliver.titleLabel?.font = .systemFont(ofSize: 15, weight: .semibold)
-            deliver.contentHorizontalAlignment = .leading
-            deliver.contentVerticalAlignment = .top
-            deliver.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-            deliver.addAction(UIAction { [weak scene] _ in scene?.deliver(deliverID) }, for: .touchUpInside)
-            details.addArrangedSubview(deliver)
-        } else {
-            let quote = UILabel()
-            quote.text = payoutText
-            quote.textColor = .white
-            quote.font = .systemFont(ofSize: 15)
-            details.addArrangedSubview(quote)
-        }
+        let quote = UILabel()
+        quote.text = "Delivery reward: \(payout.formatted()) space money"
+        quote.textColor = .white
+        quote.font = .systemFont(ofSize: 15)
+        quote.numberOfLines = 0
+        details.addArrangedSubview(quote)
 
         if let expiresAt {
             let countdown = UILabel()
@@ -400,23 +395,12 @@ final class CargoView: ScrollPanelView {
         let button = iconButton("dice", label: label, action: action)
         button.accessibilityValue = "\(remaining) rerolls remaining"
 
-        let badge = UILabel()
+        let badge = button.addCountBadge()
         badge.text = String(remaining)
-        badge.textAlignment = .center
-        badge.font = .monospacedDigitSystemFont(ofSize: 10, weight: .bold)
-        badge.backgroundColor = remaining > 0 ? .systemTeal : .darkGray
-        badge.textColor = remaining > 0 ? .black : .white
-        badge.layer.cornerRadius = 8
-        badge.clipsToBounds = true
-        badge.isAccessibilityElement = false
-        badge.translatesAutoresizingMaskIntoConstraints = false
-        button.addSubview(badge)
-        NSLayoutConstraint.activate([
-            badge.widthAnchor.constraint(equalToConstant: 16),
-            badge.heightAnchor.constraint(equalToConstant: 16),
-            badge.topAnchor.constraint(equalTo: button.topAnchor, constant: 2),
-            badge.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: -2)
-        ])
+        if remaining == 0 {
+            badge.backgroundColor = .darkGray
+            badge.textColor = .white
+        }
         return button
     }
 
@@ -469,8 +453,10 @@ private final class BrickShapeView: UIView {
     private let color: UIColor
     private let cellSize: CGFloat
     private let selected: Bool
+    private lazy var outline: CGPath = makeOutline()
 
-    init(shape: CargoShape, color: UIColor, cellSize: CGFloat, selected: Bool = false) {
+    init(shape: CargoShape, color: UIColor, cellSize: CGFloat, selected: Bool = false,
+         deliverable: Bool = false) {
         self.shape = shape
         self.color = color
         self.cellSize = cellSize
@@ -480,6 +466,7 @@ private final class BrickShapeView: UIView {
         isOpaque = false
         isUserInteractionEnabled = false
         backgroundColor = .clear
+        if deliverable { addDeliveryOutline() }
     }
 
     @available(*, unavailable)
@@ -496,20 +483,56 @@ private final class BrickShapeView: UIView {
         context.setStrokeColor((selected ? UIColor.white : UIColor.black.withAlphaComponent(0.65)).cgColor)
         context.setLineWidth(selected ? 3 : 1.5)
         context.setLineCap(.square)
+        context.addPath(outline)
+        context.strokePath()
+    }
+
+    private func makeOutline() -> CGPath {
+        let path = CGMutablePath()
         for cell in shape.cells {
             let frame = cargoCellFrame(cell, rows: shape.height, cellSize: cellSize)
             for offset in CargoCell.edgeOffsets where !shape.cells.contains(cell + offset) {
                 if offset.x != 0 {
                     let x = offset.x > 0 ? frame.maxX : frame.minX
-                    context.move(to: CGPoint(x: x, y: frame.minY))
-                    context.addLine(to: CGPoint(x: x, y: frame.maxY))
+                    path.move(to: CGPoint(x: x, y: frame.minY))
+                    path.addLine(to: CGPoint(x: x, y: frame.maxY))
                 } else {
                     let y = offset.y > 0 ? frame.minY : frame.maxY
-                    context.move(to: CGPoint(x: frame.minX, y: y))
-                    context.addLine(to: CGPoint(x: frame.maxX, y: y))
+                    path.move(to: CGPoint(x: frame.minX, y: y))
+                    path.addLine(to: CGPoint(x: frame.maxX, y: y))
                 }
             }
         }
-        context.strokePath()
+        return path
+    }
+
+    private func addDeliveryOutline() {
+        let highlight = CAShapeLayer()
+        highlight.frame = bounds
+        highlight.path = outline
+        highlight.fillColor = nil
+        highlight.strokeColor = UIColor.white.cgColor
+        highlight.lineWidth = 5
+        highlight.lineCap = .square
+
+        // Center the stroke on the outline and keep only the part within occupied cells.
+        let footprint = CGMutablePath()
+        footprint.addRects(shape.cells.map { cargoCellFrame($0, rows: shape.height, cellSize: cellSize) })
+        let mask = CAShapeLayer()
+        mask.frame = highlight.bounds
+        mask.path = footprint
+        mask.fillColor = UIColor.black.cgColor
+        highlight.mask = mask
+        layer.addSublayer(highlight)
+
+        guard !UIAccessibility.isReduceMotionEnabled else { return }
+        let pulse = CABasicAnimation(keyPath: "strokeColor")
+        pulse.fromValue = UIColor.white.cgColor
+        pulse.toValue = UIColor.gray.cgColor
+        pulse.duration = 1.5
+        pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        pulse.autoreverses = true
+        pulse.repeatCount = .infinity
+        highlight.add(pulse, forKey: "deliveryPulse")
     }
 }

@@ -419,7 +419,13 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
             }
             updateCourseControls(at: now)
             updateConsole(at: now)
+            updateCargoBadge(at: now)
         }
+    }
+
+    private func updateCargoBadge(at now: Date) {
+        let count = progress.cargo.lazy.filter { self.progress.canDeliver($0, at: now) }.count
+        consoleView.setDeliverableCargoCount(count)
     }
 
     @discardableResult
@@ -620,6 +626,7 @@ extension GameScene {
             self.progress.addDebugMoney()
             self.progress.save()
             if self.panel == .upgrades { self.updateUpgrades() }
+            if self.panel == .cargo { self.refreshCargo() }
             self.consoleView.setNotification("Added \(amount) space money")
         }
         let day = UIAction(title: "Advance one day") { [weak self] _ in
@@ -835,12 +842,13 @@ extension GameScene {
         default: break
         }
         cargoView.render(scene: self, notice: notice)
+        updateCargoBadge(at: gameDate)
     }
 
     private func updateUpgrades() {
         let upgrades = consoleView.upgradesView
         upgrades.clear()
-        upgrades.addUpgradeHeader(balance: progress.balance)
+        upgrades.addPanelHeader("Upgrades", balance: progress.balance)
         for upgrade in ShipUpgrade.allCases {
             let level = progress.level(upgrade)
             let title: String

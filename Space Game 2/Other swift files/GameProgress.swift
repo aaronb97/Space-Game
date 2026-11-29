@@ -393,10 +393,13 @@ struct GameProgress: Codable {
         return payout
     }
 
+    func canDeliver(_ brick: CargoBrick, at date: Date) -> Bool {
+        flight == nil && brick.destination == dockedAt && !brick.isExpired(at: date)
+    }
+
     mutating func deliverBrick(id: UUID, at date: Date) -> Int? {
         expireCargo(at: date)
-        guard flight == nil,
-              let index = cargo.firstIndex(where: { $0.id == id && $0.destination == dockedAt }) else { return nil }
+        guard let index = cargo.firstIndex(where: { $0.id == id && canDeliver($0, at: date) }) else { return nil }
         let brick = cargo.remove(at: index)
         balance += brick.payout
         deliveries[brick.destination, default: 0] += 1

@@ -147,6 +147,26 @@ extension UIView {
 //}
 
 extension UIButton {
+    func addCountBadge() -> UILabel {
+        let badge = UILabel()
+        badge.textAlignment = .center
+        badge.font = .monospacedDigitSystemFont(ofSize: 10, weight: .bold)
+        badge.backgroundColor = .systemTeal
+        badge.textColor = .black
+        badge.layer.cornerRadius = 8
+        badge.clipsToBounds = true
+        badge.isAccessibilityElement = false
+        badge.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(badge)
+        NSLayoutConstraint.activate([
+            badge.widthAnchor.constraint(equalToConstant: 16),
+            badge.heightAnchor.constraint(equalToConstant: 16),
+            badge.topAnchor.constraint(equalTo: topAnchor, constant: 2),
+            badge.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2)
+        ])
+        return badge
+    }
+
     func setBackgroundColor(color: UIColor, forState: UIControl.State) {
         self.clipsToBounds = true  // add this to maintain corner radius
         UIGraphicsBeginImageContext(CGSize(width: 1, height: 1))

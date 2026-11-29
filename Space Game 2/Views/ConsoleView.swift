@@ -21,6 +21,7 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
     private lazy var cargoButton = iconButton("shippingbox", label: "Cargo") { [weak self] in
         self?.gameScene?.openCargo()
     }
+    private lazy var cargoBadge = cargoButton.addCountBadge()
     private lazy var upgradesButton = iconButton("arrow.up.circle", label: "Upgrades") { [weak self] in
         self?.gameScene?.openUpgrades()
     }
@@ -142,6 +143,14 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
         notificationTimer = Timer.scheduledTimer(withTimeInterval: 8, repeats: false) { [weak self] _ in
             self?.notificationLabel.text = nil
         }
+    }
+
+    func setDeliverableCargoCount(_ count: Int) {
+        let text = count.formatted()
+        guard cargoBadge.text != text else { return }
+        cargoBadge.text = text
+        cargoBadge.isHidden = count == 0
+        cargoButton.accessibilityValue = count == 1 ? "1 deliverable brick" : "\(text) deliverable bricks"
     }
 
     func reloadDestinations(preserveSelection: Bool) {
