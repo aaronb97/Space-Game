@@ -1,0 +1,18 @@
+"Space Game 2/Other swift files/AppDelegate.swift"
+  h_58c8c93248027d 2,5-22,40-71
+"Space Game 2/Other swift files/GameProgress.swift"
+  h_58c8c93248027d 229,231,234-235,240-248
+"Space Game 2/Other swift files/GameScene.swift"
+  h_58c8c93248027d 343-345,498-499,501-502
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2506b9af4ed4d9ece6f62ef5d12d84e329ddd8d5",
+  "prompts": {},
+  "humans": {
+    "h_58c8c93248027d": {
+      "author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
