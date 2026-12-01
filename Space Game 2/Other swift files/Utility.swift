@@ -1,10 +1,10 @@
 import Foundation
 
-func formatDistance(_ kilometers: Double) -> String {
+func formatDistance(_ kilometers: Double, useFractionalMillions: Bool = false) -> String {
     if kilometers >= 1e12 {
         return String(format: "%.1f light years", kilometers / 9.461e12)
     }
-    return FormattedMeasurement.kilometers(kilometers).text
+    return FormattedMeasurement.kilometers(kilometers, useFractionalMillions: useFractionalMillions).text
 }
 
 func formatSpeed(_ kilometersPerHour: Double) -> String {
@@ -26,11 +26,11 @@ struct FormattedMeasurement {
         return Self(number: km.number, unit: km.unit + " / hour", lastPlace: km.lastPlace)
     }
 
-    static func kilometers(_ value: Double) -> Self {
+    static func kilometers(_ value: Double, useFractionalMillions: Bool = false) -> Self {
         if value >= 1e9 {
             return Self(number: String(format: "%.1f", value / 1e9), unit: "billion km", lastPlace: 8)
         }
-        if value >= 1e6 {
+        if value >= 1e6 || useFractionalMillions {
             return Self(number: String(format: "%.1f", value / 1e6), unit: "million km", lastPlace: 5)
         }
         return Self(number: Int(value).formatted(), unit: "km", lastPlace: 0)

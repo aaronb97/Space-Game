@@ -28,6 +28,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     private var boostTickerStartedAt: TimeInterval?
     private var day: Int?
     private var centers: [String: SpacePoint] = [:]
+    private var orbitalMotion: [String: SpacePoint] = [:]
     private var shipPosition = SpacePoint.zero
     private var shipHeading = SpacePoint(0, 1, 0)
     private(set) var progress = GameProgress.load()
@@ -167,7 +168,8 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
             let now = gameDate
             refresh(at: now, updateStatus: true)
             guard panel == .course, planetSelection === selected, reachableBodies.contains(selected.destination.name),
-                  progress.setCourse(to: selected.destination.name, from: shipPosition, centers: centers, at: now) else { return }
+                  progress.setCourse(to: selected.destination.name, from: shipPosition, centers: centers,
+                                     orbitalMotion: orbitalMotion, at: now) else { return }
             progress.save()
             showPanel(.flight)
             refresh(at: now, updateStatus: true)
@@ -359,6 +361,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
             let today = OrbitCatalog.day(containing: now)
             if day != today {
                 centers = OrbitCatalog.positions(on: today)
+                orbitalMotion = OrbitCatalog.orbitalMotion(on: today)
                 orbitalTrails = OrbitCatalog.trails(on: today, centers: centers)
                 day = today
                 changedDay = true
@@ -458,7 +461,8 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     }
 
     func previewCourse(to planet: Planet) -> GameProgress.CoursePreview? {
-        progress.previewCourse(to: planet.destination.name, from: shipPosition, centers: centers)
+        progress.previewCourse(to: planet.destination.name, from: shipPosition, centers: centers,
+                               orbitalMotion: orbitalMotion)
     }
 
     func boostFlight() {
@@ -912,11 +916,9 @@ extension GameScene {
             let next = nextBay.width * nextBay.height
             return "Next upgrade: increase storage units from \(current) to \(next)"
         case .radar:
-            func range(at level: Int) -> String {
-                let kilometers = Radar.ranges[level]
-                return kilometers < AU ? formatDistance(kilometers) : "\((kilometers / AU).formatted()) AU"
-            }
-            return "Next upgrade: increase base radar range from \(range(at: level)) to \(range(at: nextLevel))"
+            let current = formatDistance(Radar.ranges[level], useFractionalMillions: true)
+            let next = formatDistance(Radar.ranges[nextLevel], useFractionalMillions: true)
+            return "Next upgrade: increase base radar range from \(current) to \(next)"
         case .engine:
             let current = formatSpeed(GameProgress.engineSpeed(level: level))
             let next = formatSpeed(GameProgress.engineSpeed(level: nextLevel))

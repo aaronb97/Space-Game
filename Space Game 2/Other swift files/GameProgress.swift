@@ -1,5 +1,4 @@
 import Foundation
-import simd
 
 struct Flight: Codable {
     let destination: String
@@ -145,6 +144,7 @@ struct GameProgress: Codable {
         let speed: Double
         let duration: TimeInterval
         let speedPenalty: Double?
+        let speedBonus: Double
     }
 
 #if DEBUG
@@ -204,33 +204,37 @@ struct GameProgress: Codable {
         destination.isLandable || (destination.isGiantPlanet && level(.flotationDevice) > 0)
     }
 
-    func previewCourse(to destination: String, from position: SpacePoint, centers: [String: SpacePoint]) -> CoursePreview? {
+    func previewCourse(to destination: String, from position: SpacePoint, centers: [String: SpacePoint],
+                       orbitalMotion: [String: SpacePoint]) -> CoursePreview? {
         guard let body = OrbitCatalog.byName[destination], canLand(on: body), let center = centers[destination],
               destination != flight?.destination, flight != nil || destination != dockedAt else { return nil }
 
         let baseSpeed = departureSpeed
+        let newDirection = center - position
+        let system = departureSystem
         var speed = baseSpeed
-        if let flight, let oldCenter = centers[flight.destination] {
-            let currentDirection = (oldCenter - flight.origin(relativeTo: centers)).vector
-            let newDirection = (center - position).vector
-            if currentDirection != .zero, newDirection != .zero {
-                let cross = simd_length(simd_cross(currentDirection, newDirection))
-                let dot = simd_dot(currentDirection, newDirection)
-                let turnFraction = atan2(cross, dot) / Double.pi
-                speed = max(baseSpeed, flight.speed * (1 - turnFraction))
+        if let flight {
+            if let oldCenter = centers[flight.destination],
+               let turn = (oldCenter - flight.origin(relativeTo: centers)).angle(to: newDirection) {
+                speed = max(baseSpeed, flight.speed * (1 - turn / .pi))
             }
+        } else if body.system != system, let angle = orbitalMotion[system]?.angle(to: newDirection) {
+            let bonus = max(0, 1 - angle / (.pi / 2))
+            speed = baseSpeed * (1 + bonus)
         }
 
         let distance = body.surfaceDistance(from: position, center: center)
         let duration = max(1, distance / speed * 3_600)
         let speedPenalty = flight.map { max(0, 1 - speed / $0.speed) }
-        return CoursePreview(speed: speed, duration: duration, speedPenalty: speedPenalty)
+        let speedBonus = flight == nil ? speed / baseSpeed - 1 : 0
+        return CoursePreview(speed: speed, duration: duration, speedPenalty: speedPenalty, speedBonus: speedBonus)
     }
 
     @discardableResult
     mutating func setCourse(to destination: String, from position: SpacePoint, centers: [String: SpacePoint],
-                            at date: Date) -> Bool {
-        guard let course = previewCourse(to: destination, from: position, centers: centers) else { return false }
+                            orbitalMotion: [String: SpacePoint], at date: Date) -> Bool {
+        guard let course = previewCourse(to: destination, from: position, centers: centers,
+                                         orbitalMotion: orbitalMotion) else { return false }
         let departure = flight == nil ? dockedAt : nil
         let system = departureSystem
         flight = Flight(destination: destination, origin: position, departure: departure,

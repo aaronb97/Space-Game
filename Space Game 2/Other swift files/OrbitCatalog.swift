@@ -16,6 +16,11 @@ struct SpacePoint: Codable {
 
     var length: Double { simd_length(vector) }
 
+    func angle(to other: Self) -> Double? {
+        guard vector != .zero, other.vector != .zero else { return nil }
+        return atan2(simd_length(simd_cross(vector, other.vector)), simd_dot(vector, other.vector))
+    }
+
     static func + (lhs: Self, rhs: Self) -> Self { Self(lhs.vector + rhs.vector) }
     static func - (lhs: Self, rhs: Self) -> Self { Self(lhs.vector - rhs.vector) }
     static func * (point: Self, scale: Double) -> Self { Self(point.vector * scale) }
@@ -192,10 +197,24 @@ enum OrbitCatalog {
     }
 
     static func positions(on day: Int) -> [String: SpacePoint] {
+        positions(at: Double(day))
+    }
+
+    static func orbitalMotion(on day: Int) -> [String: SpacePoint] {
+        // Sample around the displayed positions to get the tangent, including motion of each moon's parent.
+        let minute = 1.0 / 1_440
+        let before = positions(at: Double(day) - minute)
+        let after = positions(at: Double(day) + minute)
+        return after.reduce(into: [:]) { motion, body in
+            if let previous = before[body.key] { motion[body.key] = body.value - previous }
+        }
+    }
+
+    private static func positions(at day: Double) -> [String: SpacePoint] {
         var centers = [String: SpacePoint]()
         for destination in destinations {
             let parent = destination.orbit.parent.map { centers[$0]! } ?? .zero
-            centers[destination.name] = parent + destination.orbit.position(on: Double(day))
+            centers[destination.name] = parent + destination.orbit.position(on: day)
         }
         // The heliocentric elements for these pairs describe their barycenters.
         for (primary, moon, massFraction) in [("Earth", "The Moon", 0.01215), ("Pluto", "Charon", 0.10854)] {

@@ -201,7 +201,12 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
                 details.append("Speed penalty: \(percentage)")
                 details.append("ETA at new speed: \(eta)")
             } else {
-                details.append("ETA at base speed: \(eta)")
+                if course.speedBonus > 0 {
+                    let percentage = course.speedBonus < 0.01
+                        ? "<1%" : course.speedBonus.formatted(.percent.precision(.fractionLength(0)))
+                    details.append("Directional speed bonus: \(percentage)")
+                }
+                details.append("ETA at initial speed: \(eta)")
             }
             if gameScene.progress.visited.contains(name) { details.append("Previously visited") }
         }
