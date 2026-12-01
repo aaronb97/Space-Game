@@ -4,7 +4,7 @@ enum BoostTickerTiming {
     static let duration: TimeInterval = 2
     // Higher exponents make the ticker linger longer at the corresponding end.
     static let startExponent = 2.5
-    static let endExponent = 3.0
+    static let endExponent = 10.0
     // Fraction of the average rate at both ends. 0 starts and ends at rest, 1 is linear.
     static let endpointRate = 0.0
 
