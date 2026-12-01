@@ -33,13 +33,14 @@ struct Flight: Codable {
 }
 
 enum ShipUpgrade: String, CaseIterable, Codable {
-    case cargo, radar, engine, speedBoost, rerolls, flotationDevice
+    case cargo, radar, engine, directionalSpeedBonus, speedBoost, rerolls, flotationDevice
 
     private var prices: [Int] {
         switch self {
         case .cargo: return [10, 25, 40, 65, 100]
         case .radar: return [10, 25, 40, 65, 100, 145, 200, 265]
         case .engine: return [10, 20, 35, 50, 70, 95, 120, 150, 185, 225]
+        case .directionalSpeedBonus: return [25, 50, 100]
         case .speedBoost: return [125, 200, 300, 400]
         case .rerolls: return [15, 30, 50, 75, 105]
         case .flotationDevice: return [100]
@@ -195,6 +196,7 @@ struct GameProgress: Codable {
 
     func level(_ upgrade: ShipUpgrade) -> Int { upgrades[upgrade, default: 0] }
     static func engineSpeed(level: Int) -> Double { 50_000 * pow(1.5, Double(level)) }
+    static func directionalBonusMultiplier(level: Int) -> Double { Double(level + 1) }
     static func baseBoostMultiplier(level: Int) -> Double { 2 + 0.25 * Double(level) }
     var departureSpeed: Double { Self.engineSpeed(level: level(.engine)) }
     var bay: CargoBay { CargoBay(level: level(.cargo), bricks: cargo) }
@@ -213,6 +215,7 @@ struct GameProgress: Codable {
         let newDirection = center - position
         let system = departureSystem
         var speed = baseSpeed
+        var speedBonus = 0.0
         if let flight {
             if let oldCenter = centers[flight.destination],
                let turn = (oldCenter - flight.origin(relativeTo: centers)).angle(to: newDirection) {
@@ -220,13 +223,13 @@ struct GameProgress: Codable {
             }
         } else if body.system != system, let angle = orbitalMotion[system]?.angle(to: newDirection) {
             let bonus = max(0, 1 - angle / (.pi / 2))
-            speed = baseSpeed * (1 + bonus)
+            speedBonus = bonus * Self.directionalBonusMultiplier(level: level(.directionalSpeedBonus))
+            speed = baseSpeed * (1 + speedBonus)
         }
 
         let distance = body.surfaceDistance(from: position, center: center)
         let duration = max(1, distance / speed * 3_600)
         let speedPenalty = flight.map { max(0, 1 - speed / $0.speed) }
-        let speedBonus = flight == nil ? speed / baseSpeed - 1 : 0
         return CoursePreview(speed: speed, duration: duration, speedPenalty: speedPenalty, speedBonus: speedBonus)
     }
 

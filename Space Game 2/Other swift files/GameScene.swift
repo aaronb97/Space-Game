@@ -889,6 +889,7 @@ extension GameScene {
             case .cargo: title = "Cargo bay"
             case .radar: title = "Radar"
             case .engine: title = "Engine"
+            case .directionalSpeedBonus: title = "Directional speed bonus"
             case .speedBoost: title = "Speed boost"
             case .rerolls: title = "Rerolls"
             case .flotationDevice: title = "Flotation device"
@@ -923,6 +924,10 @@ extension GameScene {
             let current = formatSpeed(GameProgress.engineSpeed(level: level))
             let next = formatSpeed(GameProgress.engineSpeed(level: nextLevel))
             return "Next upgrade: increase base speed from \(current) to \(next)"
+        case .directionalSpeedBonus:
+            let current = GameProgress.directionalBonusMultiplier(level: level).formatted()
+            let next = GameProgress.directionalBonusMultiplier(level: nextLevel).formatted()
+            return "Docked launch bonus \(current)× → \(next)×"
         case .speedBoost:
             let current = GameProgress.baseBoostMultiplier(level: level).formatted()
             let next = GameProgress.baseBoostMultiplier(level: nextLevel).formatted()
