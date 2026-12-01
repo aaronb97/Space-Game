@@ -1,0 +1,28 @@
+"Space Game 2/Other swift files/GameScene.swift"
+  s_ea09ecda80cde3::t_8041ff5d0a1d6b 892,927-929
+  s_ea09ecda80cde3::t_437b9a241610ca 930
+"Space Game 2/Other swift files/GameProgress.swift"
+  h_58c8c93248027d 43
+  s_ea09ecda80cde3::t_8041ff5d0a1d6b 36,199,218,226-227
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0e0b51cd00cc0978840b21e8916f39e233d148f4",
+  "prompts": {},
+  "humans": {
+    "h_58c8c93248027d": {
+      "author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_ea09ecda80cde3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a231c7-78df-7e92-bd16-d142bb249972",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
