@@ -1,0 +1,55 @@
+"Space Game 2/Other swift files/GameProgress.swift"
+  s_226ab5702bcc50::t_ad3168654bf859 147,207-208,213-214,216-219,221-223,229-230,235-237
+"Space Game 2/Other swift files/GameScene.swift"
+  s_226ab5702bcc50::t_ad3168654bf859 31,171-172,364,464-465
+  s_f3fd9ad3e4a5e3::t_95de6be68645f5 919-921
+"Space Game 2/Other swift files/OrbitCatalog.swift"
+  h_58c8c93248027d 23,202,212
+  s_226ab5702bcc50::t_ad3168654bf859 19-22,200-201,203-211,213,217
+"Space Game 2/Other swift files/Utility.swift"
+  s_f3fd9ad3e4a5e3::t_95de6be68645f5 3,7,29,33
+"Space Game 2/Views/ConsoleView.swift"
+  s_226ab5702bcc50::t_ad3168654bf859 204-208
+  s_226ab5702bcc50::t_337f08c25f9065 209
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0b81f14fddaf1298e6b642f9e7aac3a57d30cc71",
+  "prompts": {},
+  "humans": {
+    "h_58c8c93248027d": {
+      "author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_226ab5702bcc50": {
+      "agent_id": {
+        "tool": "chatgpt-work",
+        "id": "6b0e32c3-bdb8-83ea-841e-a9127f0c967e",
+        "model": "gpt-6.2-sol"
+      },
+      "custom_attributes": {
+        "attribution_method": "reconstructed_from_chat_and_commit_diff",
+        "chat_title": "Travel Speed Penalty Display",
+        "chat_url": "https://chatgpt.com/g/g-p-37991fa7bc18819199b5d0af27ec50ad-space-game/c/6b0e32c3-bdb8-83ea-841e-a9127f0c967e",
+        "model_source": "user_confirmed",
+        "chat_turn_ids": "ba309e04-ed3d-498b-95d6-13579e222f77,c04e8c30-09aa-4241-a2ac-96b3fb7d6cb3"
+      }
+    },
+    "s_f3fd9ad3e4a5e3": {
+      "agent_id": {
+        "tool": "chatgpt-work",
+        "id": "6b0e3799-0ff4-83ea-9669-e6b90d9f8923",
+        "model": "gpt-6.2-sol"
+      },
+      "custom_attributes": {
+        "attribution_method": "reconstructed_from_chat_and_commit_diff",
+        "chat_title": "Radar Distance Formatting",
+        "chat_url": "https://chatgpt.com/g/g-p-37991fa7bc18819199b5d0af27ec50ad-space-game/c/6b0e3799-0ff4-83ea-9669-e6b90d9f8923",
+        "model_source": "user_confirmed",
+        "chat_turn_ids": "18293f82-04a3-4a65-826f-2ca58941b261"
+      }
+    }
+  }
+}

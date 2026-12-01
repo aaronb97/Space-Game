@@ -1,0 +1,31 @@
+"Space Game 2/Other swift files/GameScene.swift"
+  h_58c8c93248027d 177,182,189
+  s_aef34162b13043::t_1a112a8a52b1e0 147,173-175,183-188,190-196
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bcc6c337443149c3b9944615455944d72eb475bf",
+  "prompts": {},
+  "humans": {
+    "h_58c8c93248027d": {
+      "author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_aef34162b13043": {
+      "agent_id": {
+        "tool": "chatgpt-work",
+        "id": "6b0983ac-a36c-83ea-97b3-734a5db1997c",
+        "model": "gpt-6.2-sol"
+      },
+      "custom_attributes": {
+        "attribution_method": "reconstructed_from_chat_and_commit_diff",
+        "chat_title": "Remove Firebase Features Build Fixes",
+        "chat_url": "https://chatgpt.com/g/g-p-37991fa7bc18819199b5d0af27ec50ad-space-game/c/6b0983ac-a36c-83ea-97b3-734a5db1997c",
+        "model_source": "user_confirmed",
+        "chat_turn_ids": "a45891d9-6547-468e-a28f-f145bbb97375"
+      }
+    }
+  }
+}

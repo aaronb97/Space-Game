@@ -1,0 +1,26 @@
+"Space Game 2/Other swift files/GameScene.swift"
+  s_63a3b72575084c::t_415d5f73da14d9 8-9,458,778,792,863
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "92244a68f722520922451c82c4f807a2db42cc36",
+  "prompts": {},
+  "humans": {},
+  "sessions": {
+    "s_63a3b72575084c": {
+      "agent_id": {
+        "tool": "chatgpt-work",
+        "id": "6b0c0ca9-ce2c-83ea-a13a-a1e6c7bfadb5",
+        "model": "gpt-6.2-sol"
+      },
+      "custom_attributes": {
+        "attribution_method": "reconstructed_from_chat_and_commit_diff",
+        "chat_title": "Separate Game Saves",
+        "chat_url": "https://chatgpt.com/g/g-p-37991fa7bc18819199b5d0af27ec50ad-space-game/c/6b0c0ca9-ce2c-83ea-a13a-a1e6c7bfadb5",
+        "model_source": "user_confirmed",
+        "chat_turn_ids": "03df77df-6109-4ad2-87ed-09dd5fcb9741"
+      }
+    }
+  }
+}

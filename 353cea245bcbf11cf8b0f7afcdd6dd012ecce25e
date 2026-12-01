@@ -1,0 +1,29 @@
+"Space Game 2/Other swift files/GameProgress.swift"
+  s_55a91daff9f183::t_d8f5c89b6c078c 36,43,183,237-238
+"Space Game 2/Other swift files/GameScene.swift"
+  s_55a91daff9f183::t_d8f5c89b6c078c 822,857-860
+  s_55a91daff9f183::t_4efa1405674b81 449-451
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "353cea245bcbf11cf8b0f7afcdd6dd012ecce25e",
+  "prompts": {},
+  "humans": {},
+  "sessions": {
+    "s_55a91daff9f183": {
+      "agent_id": {
+        "tool": "chatgpt-work",
+        "id": "6b09fbfb-de94-83ea-a0d5-423d80361e32",
+        "model": "gpt-6.2-sol"
+      },
+      "custom_attributes": {
+        "attribution_method": "reconstructed_from_chat_and_commit_diff",
+        "chat_title": "Update Map Controls",
+        "chat_url": "https://chatgpt.com/g/g-p-37991fa7bc18819199b5d0af27ec50ad-space-game/c/6b09fbfb-de94-83ea-a0d5-423d80361e32",
+        "model_source": "user_confirmed",
+        "chat_turn_ids": "fd13d09e-3863-4fad-8be4-39d455aa3f7b,2df831be-a780-4da4-ba43-9ad6690b14b1"
+      }
+    }
+  }
+}

@@ -1,0 +1,39 @@
+"Space Game 2/Views/CargoView.swift"
+  s_3a59b4e37e5e52::t_438470e5f2ba62 399-401
+"Space Game 2/Other swift files/GameProgress.swift"
+  h_58c8c93248027d 89,338
+  s_3a59b4e37e5e52::t_438470e5f2ba62 82-83,88,111,135,261,332-337
+"Space Game 2/Other swift files/GameScene.swift"
+  h_58c8c93248027d 190,224,744
+  s_3a59b4e37e5e52::t_438470e5f2ba62 711-715,727-743
+  s_3a59b4e37e5e52::t_07b2eb40e2091d 176,186-189,205
+"Space Game 2/Views/ConsoleView.swift"
+  s_3a59b4e37e5e52::t_07b2eb40e2091d 18-20,36,124-128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0830157f446ede1508d96f34b52a3e01e44536b5",
+  "prompts": {},
+  "humans": {
+    "h_58c8c93248027d": {
+      "author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_3a59b4e37e5e52": {
+      "agent_id": {
+        "tool": "chatgpt-work",
+        "id": "6b0aec73-d994-83e9-ba86-3c50f51a0d2c",
+        "model": "gpt-6.2-sol"
+      },
+      "custom_attributes": {
+        "attribution_method": "reconstructed_from_chat_and_commit_diff",
+        "chat_title": "Resize Upgrade Text",
+        "chat_url": "https://chatgpt.com/g/g-p-37991fa7bc18819199b5d0af27ec50ad-space-game/c/6b0aec73-d994-83e9-ba86-3c50f51a0d2c",
+        "model_source": "user_confirmed",
+        "chat_turn_ids": "6c2269f8-57bf-450a-bdf9-3f05cf2911f3,eb0905f9-67a5-4cc4-8333-cd08b7706c49"
+      }
+    }
+  }
+}
