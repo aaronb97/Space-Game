@@ -166,8 +166,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
             let now = gameDate
             refresh(at: now, updateStatus: true)
             guard panel == .course, planetSelection === selected, reachableBodies.contains(selected.destination.name),
-                  progress.setCourse(to: selected.destination.name, from: shipPosition, centers: centers,
-                                     surfaceDistance: distance(to: selected), at: now) else { return }
+                  progress.setCourse(to: selected.destination.name, from: shipPosition, centers: centers, at: now) else { return }
             progress.save()
             showPanel(.flight)
             refresh(at: now, updateStatus: true)
@@ -449,6 +448,10 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     func distance(to planet: Planet) -> Double {
         guard let center = centers[planet.destination.name] else { return 0 }
         return planet.destination.surfaceDistance(from: shipPosition, center: center)
+    }
+
+    func previewCourse(to planet: Planet) -> GameProgress.CoursePreview? {
+        progress.previewCourse(to: planet.destination.name, from: shipPosition, centers: centers)
     }
 
     func boostFlight() {

@@ -187,17 +187,24 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
             return
         }
         var details = [distanceText, planet.destination.type]
-        let canTravel = gameScene.currentPlanet !== planet && gameScene.travelingTo !== planet
+        let course = gameScene.previewCourse(to: planet)
         if gameScene.currentPlanet === planet {
             details.append("You are here")
         } else if gameScene.travelingTo === planet {
             details.append("Current destination")
-        } else {
-            let duration = distance / gameScene.progress.departureSpeed * 3_600
-            details.append("ETA at base speed: \(formatTime(Int(duration)))")
+        } else if let course {
+            let eta = formatTime(Int(course.duration))
+            if let penalty = course.speedPenalty {
+                let percentage = penalty.formatted(.percent.precision(.fractionLength(0)))
+                details.append("Speed penalty: \(percentage)")
+                details.append("ETA at new speed: \(eta)")
+            } else {
+                details.append("ETA at base speed: \(eta)")
+            }
             if gameScene.progress.visited.contains(name) { details.append("Previously visited") }
         }
         infoLabel.text = details.joined(separator: "\n")
+        let canTravel = course != nil
         gameScene.planetSelection = canTravel ? planet : nil
         gameScene.goButton.setTitle("Go to \(name)", for: .normal)
         gameScene.goButton.isHidden = !canTravel

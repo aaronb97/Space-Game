@@ -1,4 +1,5 @@
 import Foundation
+import simd
 
 struct Flight: Codable {
     let destination: String
@@ -140,6 +141,12 @@ struct GameProgress: Codable {
         case loaded, exploded(destroyedCount: Int)
     }
 
+    struct CoursePreview {
+        let speed: Double
+        let duration: TimeInterval
+        let speedPenalty: Double?
+    }
+
 #if DEBUG
     private static let saveKey = "spaceGame.brickDelivery.dev.v2"
 #else
@@ -197,18 +204,39 @@ struct GameProgress: Codable {
         destination.isLandable || (destination.isGiantPlanet && level(.flotationDevice) > 0)
     }
 
+    func previewCourse(to destination: String, from position: SpacePoint, centers: [String: SpacePoint]) -> CoursePreview? {
+        guard let body = OrbitCatalog.byName[destination], canLand(on: body), let center = centers[destination],
+              destination != flight?.destination, flight != nil || destination != dockedAt else { return nil }
+
+        let baseSpeed = departureSpeed
+        var speed = baseSpeed
+        if let flight, let oldCenter = centers[flight.destination] {
+            let currentDirection = (oldCenter - flight.origin(relativeTo: centers)).vector
+            let newDirection = (center - position).vector
+            if currentDirection != .zero, newDirection != .zero {
+                let cross = simd_length(simd_cross(currentDirection, newDirection))
+                let dot = simd_dot(currentDirection, newDirection)
+                let turnFraction = atan2(cross, dot) / Double.pi
+                speed = max(baseSpeed, flight.speed * (1 - turnFraction))
+            }
+        }
+
+        let distance = body.surfaceDistance(from: position, center: center)
+        let duration = max(1, distance / speed * 3_600)
+        let speedPenalty = flight.map { max(0, 1 - speed / $0.speed) }
+        return CoursePreview(speed: speed, duration: duration, speedPenalty: speedPenalty)
+    }
+
     @discardableResult
     mutating func setCourse(to destination: String, from position: SpacePoint, centers: [String: SpacePoint],
-                            surfaceDistance: Double, at date: Date) -> Bool {
-        guard let body = OrbitCatalog.byName[destination], canLand(on: body),
-              destination != flight?.destination, flight != nil || destination != dockedAt else { return false }
+                            at date: Date) -> Bool {
+        guard let course = previewCourse(to: destination, from: position, centers: centers) else { return false }
         let departure = flight == nil ? dockedAt : nil
         let system = departureSystem
-        let speed = departureSpeed
         flight = Flight(destination: destination, origin: position, departure: departure,
                         departureCenter: departure.flatMap { centers[$0] }, startedAt: date,
-                        arrivesAt: date.addingTimeInterval(max(1, surfaceDistance / speed * 3_600)),
-                        speed: speed, departureSystem: system)
+                        arrivesAt: date.addingTimeInterval(course.duration),
+                        speed: course.speed, departureSystem: system)
         markBoostDay(OrbitCatalog.day(containing: date))
         return true
     }
