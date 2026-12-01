@@ -25,6 +25,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
                                    "Neptune", "Saturn", "Jupiter"]
     private var lastRefresh: TimeInterval = 0
     private var lastFrameTime: TimeInterval?
+    private var boostTickerStartedAt: TimeInterval?
     private var day: Int?
     private var centers: [String: SpacePoint] = [:]
     private var shipPosition = SpacePoint.zero
@@ -201,6 +202,10 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
     private func showPanel(_ newPanel: Panel) {
         guard let view else { return }
+        if newPanel != .flight, boostTickerStartedAt != nil {
+            boostTickerStartedAt = nil
+            updateConsole(at: gameDate)
+        }
         view.layoutIfNeeded()
         let previous = panel
         panel = newPanel
@@ -320,7 +325,8 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     override func update(_ currentTime: TimeInterval) {
         let elapsed = max(0, currentTime - (lastFrameTime ?? currentTime))
         lastFrameTime = currentTime
-        let updateStatus = currentTime - lastRefresh >= 1
+        let tickerFinished = advanceBoostTicker()
+        let updateStatus = tickerFinished || currentTime - lastRefresh >= 1
         if updateStatus {
             lastRefresh = currentTime
         }
@@ -340,6 +346,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
     func resume() {
         guard consoleView != nil else { return }
+        boostTickerStartedAt = nil
         lastFrameTime = nil
         let now = gameDate
         refresh(at: now, updateStatus: true)
@@ -457,7 +464,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     func boostFlight() {
         let now = gameDate
         refresh(at: now, updateStatus: true)
-        guard let bonus = progress.claimBoost(at: now) else { return }
+        guard let previous = progress.flight, let bonus = progress.claimBoost(at: now) else { return }
         successFeedback.notificationOccurred(.success)
         progress.save()
         scheduleFlightNotifications()
@@ -471,22 +478,45 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
             message = "Speed boosted by \(formatted)x"
         }
         consoleView.setNotification(message)
-        updateConsole(at: now)
+        updateConsole(at: now, boostedFrom: previous)
     }
 
-    private func updateConsole(at now: Date) {
-        let speed = progress.flight?.speed ?? 0
-        consoleView.speedLabel.text = "Speed: \(formatSpeed(speed))"
+    private func advanceBoostTicker() -> Bool {
+        guard let start = boostTickerStartedAt else { return false }
+        let elapsed = CACurrentMediaTime() - start
+        if elapsed >= BoostTickerTiming.duration || UIAccessibility.isReduceMotionEnabled {
+            boostTickerStartedAt = nil
+            return true
+        }
+        let fraction = BoostTickerTiming.progress(at: elapsed)
+        consoleView.speedLabel.advance(to: fraction)
+        consoleView.timeToDestLabel.advance(to: fraction)
+        return false
+    }
+
+    private func updateConsole(at now: Date, boostedFrom previous: Flight? = nil) {
         let canBoost = progress.canBoost(at: now)
         consoleView.boostButton.isHidden = !canBoost
         if let flight = progress.flight {
-            let remaining = max(0, flight.arrivesAt.timeIntervalSince(now))
-            consoleView.timeToDestLabel.text = "Time to \(flight.destination): \(formatTime(Int(remaining)))"
+            func eta(_ flight: Flight, at date: Date) -> OdometerReading {
+                .eta(to: flight.destination, seconds: Int(max(0, flight.arrivesAt.timeIntervalSince(date))))
+            }
+            if let previous, !UIAccessibility.isReduceMotionEnabled {
+                boostTickerStartedAt = CACurrentMediaTime()
+                let end = now.addingTimeInterval(BoostTickerTiming.duration)
+                consoleView.speedLabel.display(.speed(flight.speed), rollingFrom: .speed(previous.speed))
+                consoleView.timeToDestLabel.display(eta(flight, at: end), rollingFrom: eta(previous, at: now), increasing: false)
+            } else if boostTickerStartedAt == nil {
+                consoleView.speedLabel.display(.speed(flight.speed))
+                consoleView.timeToDestLabel.display(eta(flight, at: now))
+            }
             let nextDay = progress.nextBoostBoundary(after: now)
             let wait = formatTime(Int(max(0, nextDay.timeIntervalSince(now))))
             consoleView.timeToSpeedBoostLabel.text = canBoost ? nil : "Next boost in \(wait)"
         } else {
-            consoleView.timeToDestLabel.text = "Docked at \(progress.dockedAt)"
+            boostTickerStartedAt = nil
+            consoleView.speedLabel.display(.speed(0))
+            consoleView.timeToDestLabel.display(OdometerReading("Docked at \(progress.dockedAt)"))
             consoleView.timeToSpeedBoostLabel.text = nil
         }
         consoleView.timeToSpeedBoostLabel.isHidden = consoleView.timeToSpeedBoostLabel.text == nil

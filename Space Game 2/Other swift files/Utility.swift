@@ -4,30 +4,57 @@ func formatDistance(_ kilometers: Double) -> String {
     if kilometers >= 1e12 {
         return String(format: "%.1f light years", kilometers / 9.461e12)
     }
-    return formatKilometers(kilometers)
+    return FormattedMeasurement.kilometers(kilometers).text
 }
 
 func formatSpeed(_ kilometersPerHour: Double) -> String {
-    if kilometersPerHour >= 1.079e8 {
-        return String(format: "%.1f times light speed", kilometersPerHour / 1.079e9)
-    }
-    return "\(formatKilometers(kilometersPerHour)) / hour"
+    FormattedMeasurement.speed(kilometersPerHour).text
 }
 
-private func formatKilometers(_ kilometers: Double) -> String {
-    if kilometers >= 1e9 {
-        return String(format: "%.1f billion km", kilometers / 1e9)
+struct FormattedMeasurement {
+    let number: String
+    let unit: String
+    // Order of magnitude of the last displayed digit, for aligning wheels when units change.
+    let lastPlace: Int
+    var text: String { number + " " + unit }
+
+    static func speed(_ value: Double) -> Self {
+        if value >= 1.079e8 {
+            return Self(number: String(format: "%.1f", value / 1.079e9), unit: "times light speed", lastPlace: 8)
+        }
+        let km = kilometers(value)
+        return Self(number: km.number, unit: km.unit + " / hour", lastPlace: km.lastPlace)
     }
-    if kilometers >= 1e6 {
-        return String(format: "%.1f million km", kilometers / 1e6)
+
+    static func kilometers(_ value: Double) -> Self {
+        if value >= 1e9 {
+            return Self(number: String(format: "%.1f", value / 1e9), unit: "billion km", lastPlace: 8)
+        }
+        if value >= 1e6 {
+            return Self(number: String(format: "%.1f", value / 1e6), unit: "million km", lastPlace: 5)
+        }
+        return Self(number: Int(value).formatted(), unit: "km", lastPlace: 0)
     }
-    return "\(Int(kilometers).formatted()) km"
+}
+
+struct TimePart {
+    let unit: String
+    let total: Int
+    let radix: Int?
+    var value: Int { radix.map { total % $0 } ?? total }
+
+    static func visible(in seconds: Int) -> ArraySlice<Self> {
+        guard seconds >= 60 else { return [] }
+        let days = seconds / 86_400
+        return [Self(unit: "c", total: days / 36_500, radix: nil),
+                Self(unit: "y", total: days / 365, radix: 100),
+                Self(unit: "d", total: days, radix: 365),
+                Self(unit: "h", total: seconds / 3_600, radix: 24),
+                Self(unit: "m", total: seconds / 60, radix: 60)].drop(while: { $0.value == 0 })
+    }
 }
 
 func formatTime(_ seconds: Int) -> String {
-    guard seconds >= 60 else { return "< 1 minute" }
-    let totalDays = seconds / 86_400
-    let parts = [(totalDays / 36_500, "c"), (totalDays / 365 % 100, "y"), (totalDays % 365, "d"),
-                 (seconds / 3_600 % 24, "h"), (seconds / 60 % 60, "m")]
-    return parts.drop(while: { $0.0 == 0 }).map { "\($0.0)\($0.1)" }.joined(separator: " ")
+    let parts = TimePart.visible(in: seconds)
+    return parts.isEmpty ? "< 1 minute" : parts.map { "\($0.value)\($0.unit)" }.joined(separator: " ")
 }

@@ -13,6 +13,7 @@
 		4E0B8FC322456AF5006402FA /* Planet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E0B8FC222456AF5006402FA /* Planet.swift */; };
 		4E10BFDF22624761009255A1 /* PlanetLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E10BFDE22624761009255A1 /* PlanetLabel.swift */; };
 		4E294706225BD45800CF996B /* Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E294705225BD45800CF996B /* Extensions.swift */; };
+		E9AE7068909E485AB1971102 /* BoostOdometer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9AE7068909E485AB1971101 /* BoostOdometer.swift */; };
 		4E294708225EC24D00CF996B /* ConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E294707225EC24D00CF996B /* ConsoleView.swift */; };
 		4E81B4DE224FC7EA0010FA9C /* Utility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E81B4DD224FC7EA0010FA9C /* Utility.swift */; };
 		4EA19CBC2266629100A575B7 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4EA19CBB2266629100A575B7 /* Assets.xcassets */; };
@@ -31,6 +32,7 @@
 		4E0B8FC222456AF5006402FA /* Planet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Planet.swift; sourceTree = "<group>"; };
 		4E10BFDE22624761009255A1 /* PlanetLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanetLabel.swift; sourceTree = "<group>"; };
 		4E294705225BD45800CF996B /* Extensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Extensions.swift; sourceTree = "<group>"; };
+		E9AE7068909E485AB1971101 /* BoostOdometer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoostOdometer.swift; sourceTree = "<group>"; };
 		4E294707225EC24D00CF996B /* ConsoleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsoleView.swift; sourceTree = "<group>"; };
 		4E81B4DD224FC7EA0010FA9C /* Utility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utility.swift; sourceTree = "<group>"; };
 		4EA19CBB2266629100A575B7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -72,6 +74,7 @@
 			isa = PBXGroup;
 			children = (
 				97CFB5143DF548B1A4100003 /* CargoView.swift */,
+				E9AE7068909E485AB1971101 /* BoostOdometer.swift */,
 				4E294707225EC24D00CF996B /* ConsoleView.swift */,
 			);
 			path = Views;
@@ -222,6 +225,7 @@
 				97CFB5143DF548B1A4200001 /* BrickCatalog.swift in Sources */,
 				97CFB5143DF548B1A4200002 /* CargoBay.swift in Sources */,
 				97CFB5143DF548B1A4200003 /* CargoView.swift in Sources */,
+				E9AE7068909E485AB1971102 /* BoostOdometer.swift in Sources */,
 				4E294708225EC24D00CF996B /* ConsoleView.swift in Sources */,
 				4ECFDEED22447B2E002457BC /* GameViewController.swift in Sources */,
 				4ECFDEE522447B2E002457BC /* AppDelegate.swift in Sources */,
