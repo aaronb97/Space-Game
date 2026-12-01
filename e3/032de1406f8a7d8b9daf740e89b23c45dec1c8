@@ -1,0 +1,20 @@
+"Space Game 2.xcodeproj/project.pbxproj"
+  h_58c8c93248027d 373,394
+"Space Game 2/Other swift files/GameProgress.swift"
+  h_58c8c93248027d 2,144-149,207-229,232-233,238-239
+"Space Game 2/Other swift files/GameScene.swift"
+  h_58c8c93248027d 169,453-456
+"Space Game 2/Views/ConsoleView.swift"
+  h_58c8c93248027d 190,195-203,207
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e3032de1406f8a7d8b9daf740e89b23c45dec1c8",
+  "prompts": {},
+  "humans": {
+    "h_58c8c93248027d": {
+      "author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
