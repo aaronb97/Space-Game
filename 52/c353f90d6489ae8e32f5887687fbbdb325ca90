@@ -1,0 +1,19 @@
+README.md
+  s_b6ced0e2447889::t_ae49a6caf3699b 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "52c353f90d6489ae8e32f5887687fbbdb325ca90",
+  "prompts": {},
+  "sessions": {
+    "s_b6ced0e2447889": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a231a4-ef08-7fd0-9548-218c841ffc14",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
