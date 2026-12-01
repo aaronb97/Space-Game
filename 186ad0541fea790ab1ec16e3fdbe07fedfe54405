@@ -1,0 +1,22 @@
+"Space Game 2/Other swift files/GameScene.swift"
+  s_8507daa1e99f53::t_499ce5d1f6d70b 76,106-123,126-140,143-145,148-156,648,655,658,975
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "base_commit_sha": "186ad0541fea790ab1ec16e3fdbe07fedfe54405",
+  "prompts": {},
+  "sessions": {
+    "s_8507daa1e99f53": {
+      "agent_id": {
+        "tool": "chatgpt-work",
+        "id": "inferred-commit:186ad0541fea790ab1ec16e3fdbe07fedfe54405",
+        "model": "gpt-6.2-sol"
+      },
+      "custom_attributes": {
+        "attribution_method": "user_directed_inference_from_commit_diff",
+        "model_source": "user_reported",
+        "session_source": "unavailable"
+      }
+    }
+  }
+}

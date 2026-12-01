@@ -1,0 +1,26 @@
+"Space Game 2/Other swift files/GameScene.swift"
+  s_206c7a1ac965e1::t_10313387ff5880 21,29,35-38,40-58,61-135,165-169,877-879,1008-1014,1024,1032-1033,1035-1037,1050-1078,1080-1095,1210-1215
+"Space Game 2/Other swift files/Utility.swift"
+  s_206c7a1ac965e1::t_10313387ff5880 11-12,14-21,23-31,33-41,43-46,48-54,56-67,69-78,80-84,86-95,97-101,103-113,115-119,121-123,125-127,129-134
+"Space Game 2/Views/MenuView.swift"
+  s_206c7a1ac965e1::t_10313387ff5880 82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "base_commit_sha": "aa0249ff1cbf16fc31e3573ebe69aa75a402d147",
+  "prompts": {},
+  "sessions": {
+    "s_206c7a1ac965e1": {
+      "agent_id": {
+        "tool": "chatgpt-work",
+        "id": "inferred-commit:aa0249ff1cbf16fc31e3573ebe69aa75a402d147",
+        "model": "gpt-6.2-sol"
+      },
+      "custom_attributes": {
+        "attribution_method": "user_directed_inference_from_commit_diff",
+        "model_source": "user_reported",
+        "session_source": "unavailable"
+      }
+    }
+  }
+}

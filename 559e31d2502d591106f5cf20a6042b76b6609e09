@@ -1,9 +1,9 @@
 "Space Game 2.xcodeproj/project.pbxproj"
   h_58c8c93248027d 10-12,30,44,48,365,386
 "Space Game 2/Other swift files/GameProgress.swift"
-  h_58c8c93248027d 143-145,147
+  s_acad190bdaf5d2::t_bdbd8bf9373950 143-145,147
 "Space Game 2/Other swift files/GameScene.swift"
-  h_58c8c93248027d 9-11,13
+  s_acad190bdaf5d2::t_bdbd8bf9373950 9-11,13
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -13,6 +13,20 @@
   "humans": {
     "h_58c8c93248027d": {
       "author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_acad190bdaf5d2": {
+      "agent_id": {
+        "tool": "chatgpt-work",
+        "id": "inferred-commit:559e31d2502d591106f5cf20a6042b76b6609e09",
+        "model": "gpt-6.2-sol"
+      },
+      "custom_attributes": {
+        "attribution_method": "user_directed_inference_from_commit_diff",
+        "model_source": "user_reported",
+        "session_source": "unavailable"
+      }
     }
   }
 }

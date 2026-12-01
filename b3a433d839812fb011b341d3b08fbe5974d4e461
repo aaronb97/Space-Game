@@ -1,14 +1,24 @@
 "Space Game 2/Other swift files/BrickCatalog.swift"
-  h_58c8c93248027d 57-63,66-69,72-78,81-86
+  s_ec5b9576a218fb::t_347cc60bf24a04 57-63,66-69,72-78,81-86
 ---
 {
   "schema_version": "authorship/3.0.0",
   "git_ai_version": "1.7.5",
   "base_commit_sha": "b3a433d839812fb011b341d3b08fbe5974d4e461",
   "prompts": {},
-  "humans": {
-    "h_58c8c93248027d": {
-      "author": "aaronbecker <aaron9becker7@gmail.com>"
+  "humans": {},
+  "sessions": {
+    "s_ec5b9576a218fb": {
+      "agent_id": {
+        "tool": "chatgpt-work",
+        "id": "inferred-commit:b3a433d839812fb011b341d3b08fbe5974d4e461",
+        "model": "gpt-6.2-sol"
+      },
+      "custom_attributes": {
+        "attribution_method": "user_directed_inference_from_commit_diff",
+        "model_source": "user_reported",
+        "session_source": "unavailable"
+      }
     }
   }
 }

@@ -1,13 +1,15 @@
 "Space Game 2/Other swift files/BrickCatalog.swift"
-  h_58c8c93248027d 6,42,77-80,128-131,134-144
+  h_58c8c93248027d 134
+  s_b07968bea94100::t_67b07531c281d5 6,42,77-80,128-131,135-144
 "Space Game 2/Other swift files/GameProgress.swift"
-  h_58c8c93248027d 26,30-31,41,56,111,130-133,180,223-227,229,244,291-292,314-315,318-320,322-323,325-333
+  h_58c8c93248027d 133
+  s_b07968bea94100::t_67b07531c281d5 26,30-31,41,56,111,130-132,180,223-227,229,244,291-292,314-315,318-320,322-323,325-333
 "Space Game 2/Other swift files/GameScene.swift"
-  h_58c8c93248027d 441,444-445,690,692,733-735,738-745
+  s_b07968bea94100::t_67b07531c281d5 441,444-445,690,692,733-735,738-745
 "Space Game 2/Other swift files/OrbitCatalog.swift"
-  h_58c8c93248027d 51-53,308-316
+  s_b07968bea94100::t_67b07531c281d5 51-53,308-316
 "Space Game 2/Views/CargoView.swift"
-  h_58c8c93248027d 166-168
+  s_b07968bea94100::t_67b07531c281d5 166-168
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -17,6 +19,20 @@
   "humans": {
     "h_58c8c93248027d": {
       "author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_b07968bea94100": {
+      "agent_id": {
+        "tool": "chatgpt-work",
+        "id": "inferred-commit:ad3f9ec7cda352dec826588292e2ef674470b165",
+        "model": "gpt-6.2-sol"
+      },
+      "custom_attributes": {
+        "attribution_method": "user_directed_inference_from_commit_diff",
+        "model_source": "user_reported",
+        "session_source": "unavailable"
+      }
     }
   }
 }
