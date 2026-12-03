@@ -1,0 +1,21 @@
+AGENTS.md
+  s_4fcb077186daf8::t_b5b25e2fb69fae 1-4
+.git-blame-ignore-revs
+  s_4fcb077186daf8::t_b5b25e2fb69fae 1-2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d0558e8c6a6c105a80418fd1317f8d82237cde29",
+  "prompts": {},
+  "sessions": {
+    "s_4fcb077186daf8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23c37-b350-7a90-9f4d-3993d3c66d3e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
