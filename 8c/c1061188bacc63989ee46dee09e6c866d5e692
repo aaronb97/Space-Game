@@ -1,0 +1,82 @@
+tools/balance/Checks.swift
+  s_5116f855455db6::t_dfc494b6a5f4b8 42-48
+  s_5116f855455db6::t_bf04539c7e6920 1-13,19,21,23,34-41,49-63,65-75,119-120
+  s_8e9655024fa6eb::t_5373ac7057e752 14-18,20,22,24-33,64,76-118
+"Space Game 2/Other swift files/GameScene.swift"
+  s_3258c4d6e4cf36::t_fd40481491e8a1 12,549-556,718
+  s_8e9655024fa6eb::t_c4ddb9cb316a26 339-341,354,503-506,519-523,526,529-532,534-536,548
+  s_8e9655024fa6eb::t_e99dd6d1a6a5e3 524-525,527-528,533
+"Space Game 2/Other swift files/Utility.swift"
+  s_8e9655024fa6eb::t_7e7cf75d28d01b 46-47,49-55
+tools/balance/results.csv
+  s_5116f855455db6::t_ba03154635cc1a 1-81
+docs/gameplay-balance.md
+  s_5116f855455db6::t_67aff2d45a2ea0 15
+  s_5116f855455db6::t_9ee742e9765144 1-2,4,19-24,26-33,35-37,39-54,56,58-68,70-77
+  s_5116f855455db6::t_58175a3286da03 3,5-14,16-18,25,34,38,55,57,69
+"Space Game 2/Other swift files/GameProgress.swift"
+  s_8e9655024fa6eb::t_3a0c15517c015f 282-284,295
+  s_8e9655024fa6eb::t_920c48938d7bda 4-5,16-17,268-270,279-281,285-294,299
+  s_5116f855455db6::t_60838cfb60886f 214,218,242,244,361,368
+  s_5116f855455db6::t_ee2ba88430cb26 272-275,300
+  s_5116f855455db6::t_f104be97af2e5e 303,319-322,328-330,359,363-364,387,390,397-398,405,407
+tools/balance/main.swift
+  s_5116f855455db6::t_9a53084bab1967 1-73
+tools/balance/experiment.json
+  s_5116f855455db6::t_057b3c6c8fa31a 2-3,14
+  s_5116f855455db6::t_1be654f021ef83 1,4-13,15-17,25
+  s_5116f855455db6::t_c5f3cc43a66f7b 18-24
+tools/balance/run.py
+  s_5116f855455db6::t_bf04539c7e6920 56,68,70,72-75
+  s_5116f855455db6::t_9a53084bab1967 1-5,7-52,55,57-58,67,69,71,77-84
+  s_5116f855455db6::t_ee2ba88430cb26 6,53-54,59-66,76
+"Space Game 2/Other swift files/AppDelegate.swift"
+  s_8e9655024fa6eb::t_920c48938d7bda 42,44,46-49,56
+"Space Game 2/Other swift files/CargoBay.swift"
+  s_5116f855455db6::t_9f064deb90caed 100-103,106-108,112
+tools/balance/Campaign.swift
+  s_5116f855455db6::t_bf04539c7e6920 39-41
+  s_5116f855455db6::t_1be654f021ef83 1-38,42-243
+"Space Game 2/Views/BoostOdometer.swift"
+  s_8e9655024fa6eb::t_7e7cf75d28d01b 61-63,65,70,145-146,160-161,172-185
+  s_8e9655024fa6eb::t_47d23fb769ca71 66-69
+  s_8e9655024fa6eb::t_e1d8ec8bb439e3 186-187
+"Space Game 2/Views/ConsoleView.swift"
+  s_8e9655024fa6eb::t_7e7cf75d28d01b 6,67,95
+README.md
+  s_5116f855455db6::t_9ee742e9765144 16-19
+  s_8e9655024fa6eb::t_c4ddb9cb316a26 3
+  s_5116f855455db6::t_bc2c8ff4e3cc75 4-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8cc1061188bacc63989ee46dee09e6c866d5e692",
+  "prompts": {},
+  "sessions": {
+    "s_3258c4d6e4cf36": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23706-fe15-77f3-9852-a5c5db06c05c",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "aaronbecker <aaron9becker7@gmail.com>"
+    },
+    "s_5116f855455db6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23701-d7a1-7fc2-97bd-6584983f2105",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "aaronbecker <aaron9becker7@gmail.com>"
+    },
+    "s_8e9655024fa6eb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2393b-ab14-73f1-b58e-e537774b6f84",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
