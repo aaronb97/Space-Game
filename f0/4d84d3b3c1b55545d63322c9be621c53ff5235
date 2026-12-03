@@ -1,0 +1,28 @@
+"Space Game 2/Views/CargoView.swift"
+  s_645f05a7575748::t_288fac446ffce9 215,218,253-260,455
+  s_645f05a7575748::t_d002edcf9c25fe 128-132,135-140,143-144,149,177,179,187,192-193,195,198,200-203,207,216-217,219,224,239,261,277,444-447,454
+  s_645f05a7575748::t_bee326725d4903 141-142
+"Space Game 2/Other swift files/GameScene.swift"
+  s_645f05a7575748::t_bee326725d4903 788,899
+  s_645f05a7575748::t_c3fbd9f90d653a 47,97-101,257-259,269-278,772,779,784-787,789-795,799,810,838-840,842,855-859,861,866,868,874,879,883,891,914,921,923,925-931
+"Space Game 2/Other swift files/GameProgress.swift"
+  s_645f05a7575748::t_bee326725d4903 145,424
+tools/balance/Checks.swift
+  s_645f05a7575748::t_0c722fc301320f 53-58,63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f04d84d3b3c1b55545d63322c9be621c53ff5235",
+  "prompts": {},
+  "sessions": {
+    "s_645f05a7575748": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23c2a-fa2f-74d0-99b7-7c50ed799350",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
