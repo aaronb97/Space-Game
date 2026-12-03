@@ -15,7 +15,6 @@ final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationC
         return await MainActor.run {
             let progress = GameProgress.load()
             let now = progress.gameDate()
-            BoostReminder.schedule(for: progress, at: now)
             return progress.canBoost(at: now) ? [.banner, .list, .sound] : []
         }
     }
@@ -39,22 +38,22 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 }
 
 enum BoostReminder {
-#if DEBUG
-    static let identifier = "Speed Boost.Dev"
-#else
     static let identifier = "Speed Boost"
-#endif
+    private static let legacyIdentifier = "Speed Boost.Dev"
 
-    static func schedule(for progress: GameProgress, at now: Date) {
+    static func schedule(for progress: GameProgress) {
         let center = UNUserNotificationCenter.current()
-        if !progress.canBoost(at: now) {
+        let now = Date()
+        center.removePendingNotificationRequests(withIdentifiers: [legacyIdentifier])
+        center.removeDeliveredNotifications(withIdentifiers: [legacyIdentifier])
+        if !progress.canBoost(at: progress.gameDate(at: now)) {
             center.removeDeliveredNotifications(withIdentifiers: [identifier])
         }
         guard let next = progress.nextBoostReminder(after: now) else {
             center.removePendingNotificationRequests(withIdentifiers: [identifier])
             return
         }
-        center.scheduleNotification(identifier, title: "Your speed boost is available", after: next.timeIntervalSince(now))
+        center.scheduleNotification(identifier, title: "You have an available speed boost!", after: next.timeIntervalSince(now))
     }
 }
 

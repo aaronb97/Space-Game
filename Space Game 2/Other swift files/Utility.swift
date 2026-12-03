@@ -43,14 +43,16 @@ struct TimePart {
     let radix: Int?
     var value: Int { radix.map { total % $0 } ?? total }
 
-    static func visible(in seconds: Int) -> ArraySlice<Self> {
-        guard seconds >= 60 else { return [] }
+    static func visible(in seconds: Int, includingSeconds: Bool = false) -> ArraySlice<Self> {
+        guard seconds >= 60 || includingSeconds else { return [] }
         let days = seconds / 86_400
-        return [Self(unit: "c", total: days / 36_500, radix: nil),
-                Self(unit: "y", total: days / 365, radix: 100),
-                Self(unit: "d", total: days, radix: 365),
-                Self(unit: "h", total: seconds / 3_600, radix: 24),
-                Self(unit: "m", total: seconds / 60, radix: 60)].drop(while: { $0.value == 0 })
+        var parts = [Self(unit: "c", total: days / 36_500, radix: nil),
+                     Self(unit: "y", total: days / 365, radix: 100),
+                     Self(unit: "d", total: days, radix: 365),
+                     Self(unit: "h", total: seconds / 3_600, radix: 24),
+                     Self(unit: "m", total: seconds / 60, radix: 60)].drop(while: { $0.value == 0 })
+        if includingSeconds { parts.append(Self(unit: "s", total: seconds, radix: 60)) }
+        return parts
     }
 }
 

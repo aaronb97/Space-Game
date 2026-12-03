@@ -1,6 +1,8 @@
 import Foundation
 
 struct Flight: Codable {
+    static let boostCooldown: TimeInterval = 8 * 3_600
+
     let destination: String
     let origin: SpacePoint
     let departure: String?
@@ -10,6 +12,8 @@ struct Flight: Codable {
     var progressAtStart = 0.0
     var speed: Double
     let departureSystem: String
+
+    var boostAvailableAt: Date { startedAt.addingTimeInterval(Self.boostCooldown) }
 
     func fraction(at date: Date) -> Double {
         let duration = arrivesAt.timeIntervalSince(startedAt)
@@ -207,11 +211,11 @@ struct GameProgress: Codable {
     }
 
     func previewCourse(to destination: String, from position: SpacePoint, centers: [String: SpacePoint],
-                       orbitalMotion: [String: SpacePoint]) -> CoursePreview? {
+                       orbitalMotion: [String: SpacePoint], engineScale: Double = 1) -> CoursePreview? {
         guard let body = OrbitCatalog.byName[destination], canLand(on: body), let center = centers[destination],
               destination != flight?.destination, flight != nil || destination != dockedAt else { return nil }
 
-        let baseSpeed = departureSpeed
+        let baseSpeed = departureSpeed * engineScale
         let newDirection = center - position
         let system = departureSystem
         var speed = baseSpeed
@@ -235,9 +239,9 @@ struct GameProgress: Codable {
 
     @discardableResult
     mutating func setCourse(to destination: String, from position: SpacePoint, centers: [String: SpacePoint],
-                            orbitalMotion: [String: SpacePoint], at date: Date) -> Bool {
+                            orbitalMotion: [String: SpacePoint], at date: Date, engineScale: Double = 1) -> Bool {
         guard let course = previewCourse(to: destination, from: position, centers: centers,
-                                         orbitalMotion: orbitalMotion) else { return false }
+                                         orbitalMotion: orbitalMotion, engineScale: engineScale) else { return false }
         let departure = flight == nil ? dockedAt : nil
         let system = departureSystem
         flight = Flight(destination: destination, origin: position, departure: departure,
@@ -261,31 +265,42 @@ struct GameProgress: Codable {
         return true
     }
 
-    func canBoost(at date: Date, in timeZone: TimeZone = .autoupdatingCurrent) -> Bool {
+    // The balance simulator passes nil to compare the historical calendar-day rule.
+    func canBoost(at date: Date, in timeZone: TimeZone = .autoupdatingCurrent,
+                  cooldown: TimeInterval? = Flight.boostCooldown) -> Bool {
         guard let flight, flight.startedAt <= date, date < flight.arrivesAt else { return false }
+        if let cooldown {
+            // Setting a course and collecting a boost both reset startedAt.
+            return date.timeIntervalSince(flight.startedAt) >= cooldown
+        }
         return OrbitCatalog.day(containing: date, in: timeZone) > (boostUsedThrough ?? Int.min)
     }
 
-    func nextBoostBoundary(after date: Date, calendar: Calendar = .autoupdatingCurrent) -> Date {
-        let currentDay = OrbitCatalog.day(containing: date, in: calendar.timeZone)
-        let days = max(currentDay, boostUsedThrough ?? currentDay) - currentDay + 1
-        return calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: date)) ?? date
-    }
-
-    func nextBoostReminder(after date: Date, calendar: Calendar = .autoupdatingCurrent) -> Date? {
-        guard flight != nil else { return nil }
-        let start = canBoost(at: date, in: calendar.timeZone) ? date : nextBoostBoundary(after: date, calendar: calendar)
-        let evening = DateComponents(hour: 20, minute: 0, second: 0)
-        guard let reminder = calendar.nextDate(after: start, matching: evening, matchingPolicy: .strict),
-              canBoost(at: reminder, in: calendar.timeZone) else { return nil }
+    func nextBoostReminder(after realDate: Date, calendar: Calendar = .autoupdatingCurrent) -> Date? {
+        guard let flight else { return nil }
+        // The debug clock can advance game time. Quiet hours use the device clock.
+        let clockOffset = realDate.timeIntervalSince(gameDate(at: realDate))
+        let ready = flight.boostAvailableAt.addingTimeInterval(clockOffset)
+        let arrival = flight.arrivesAt.addingTimeInterval(clockOffset)
+        let hour = calendar.component(.hour, from: ready)
+        let reminder: Date
+        if hour >= 22 || hour < 8 {
+            let morning = DateComponents(hour: 8, minute: 0, second: 0)
+            guard let nextMorning = calendar.nextDate(after: ready, matching: morning, matchingPolicy: .nextTime)
+            else { return nil }
+            reminder = nextMorning
+        } else {
+            reminder = ready
+        }
+        guard realDate < reminder, reminder < arrival else { return nil }
         return reminder
     }
 
-    mutating func claimBoost(at date: Date) -> Double? {
-        guard canBoost(at: date) else { return nil }
+    mutating func claimBoost(at date: Date, cooldown: TimeInterval? = Flight.boostCooldown, bonusScale: Double = 1) -> Double? {
+        guard canBoost(at: date, cooldown: cooldown) else { return nil }
         let sednaCount = cargo.lazy.filter { $0.definition.rule == .reducesBoost }.count
         let mercuryCount = cargo.lazy.filter { $0.definition.rule == .increasesBoost }.count
-        let baseBonus = Self.baseBoostMultiplier(level: level(.speedBoost)) - 1
+        let baseBonus = (Self.baseBoostMultiplier(level: level(.speedBoost)) - 1) * bonusScale
         let bonus = baseBonus * pow(0.5, Double(sednaCount)) + 0.25 * Double(mercuryCount)
         flight?.boost(at: date, multiplier: 1 + bonus)
         markBoostDay(OrbitCatalog.day(containing: date))
@@ -301,15 +316,18 @@ struct GameProgress: Codable {
         return dailyOffer
     }
 
-    func canCollect(at date: Date) -> Bool {
-        let day = OrbitCatalog.day(containing: date)
+    // The app uses local calendar days. A caller comparing other cadences can supply
+    // its current offer period while collection windows and spoilage still use real dates.
+    func canCollect(at date: Date, period: Int? = nil) -> Bool {
+        let day = period ?? OrbitCatalog.day(containing: date)
         guard let flight, flight.startedAt <= date, date < flight.arrivesAt,
               day >= (latestCargoDay ?? day), !isCargoLoadingBlocked else { return false }
         return offer(on: day)?.isResolved != true
     }
 
-    func availableCargoOffer(at date: Date) -> DailyCargoOffer? {
-        guard canCollect(at: date), let offer = offer(on: OrbitCatalog.day(containing: date)),
+    func availableCargoOffer(at date: Date, period: Int? = nil) -> DailyCargoOffer? {
+        let day = period ?? OrbitCatalog.day(containing: date)
+        guard canCollect(at: date, period: day), let offer = offer(on: day),
               offer.isCollectible(at: date) else { return nil }
         return offer
     }
@@ -338,16 +356,16 @@ struct GameProgress: Codable {
     }
 
     @discardableResult
-    mutating func drawOffer<R: RandomNumberGenerator>(at date: Date, reachable: Set<String>,
+    mutating func drawOffer<R: RandomNumberGenerator>(at date: Date, period: Int? = nil, reachable: Set<String>,
                                                       from position: SpacePoint, centers: [String: SpacePoint],
-                                                      random: inout R) -> Bool {
+                                                      engineScale: Double = 1, random: inout R) -> Bool {
         expireCargo(at: date)
-        let day = OrbitCatalog.day(containing: date)
-        guard canCollect(at: date) else { return false }
+        let day = period ?? OrbitCatalog.day(containing: date)
+        guard canCollect(at: date, period: day) else { return false }
         let previousOffer = offer(on: day)
         guard previousOffer?.isCollectible(at: date) != true else { return false }
         observeCargoDay(day)
-        let minimumDistance = departureSpeed * 0.5
+        let minimumDistance = departureSpeed * engineScale * 0.5
         let initialDestinations = reachable.filter { name in
             guard let body = OrbitCatalog.byName[name], let center = centers[name] else { return false }
             return body.surfaceDistance(from: position, center: center) > minimumDistance
@@ -366,27 +384,27 @@ struct GameProgress: Codable {
     }
 
     @discardableResult
-    mutating func rerollOffer<R: RandomNumberGenerator>(id: UUID, at date: Date, reachable: Set<String>,
+    mutating func rerollOffer<R: RandomNumberGenerator>(id: UUID, at date: Date, period: Int? = nil, reachable: Set<String>,
                                                         random: inout R) -> Bool {
         expireCargo(at: date)
-        guard var offer = availableCargoOffer(at: date), offer.id == id else { return false }
+        guard var offer = availableCargoOffer(at: date, period: period), offer.id == id else { return false }
         let replaced = offer.reroll(candidates: eligibleBricks(in: reachable, at: date), bay: bay, allowance: level(.rerolls),
                                     payoutFor: quotedPayout(for:), random: &random)
         dailyOffer = offer
         return replaced
     }
 
-    mutating func skipOffer(id: UUID, at date: Date) -> Bool {
-        guard let offer = offer(on: OrbitCatalog.day(containing: date)), offer.id == id, !offer.isResolved,
+    mutating func skipOffer(id: UUID, at date: Date, period: Int? = nil) -> Bool {
+        guard let offer = offer(on: period ?? OrbitCatalog.day(containing: date)), offer.id == id, !offer.isResolved,
               offer.rerollsRemaining(allowance: level(.rerolls)) == 0 else { return false }
         dailyOffer?.markSkipped()
         return true
     }
 
     mutating func loadBrick<R: RandomNumberGenerator>(offerID: UUID, rotation: Int, anchor: CargoCell,
-                                                     at date: Date, random: inout R) -> CargoLoadResult? {
+                                                     at date: Date, period: Int? = nil, random: inout R) -> CargoLoadResult? {
         expireCargo(at: date)
-        guard let offer = availableCargoOffer(at: date),
+        guard let offer = availableCargoOffer(at: date, period: period),
               offer.id == offerID, let definition = BrickCatalog.byDestination[offer.destination],
               let body = OrbitCatalog.byName[offer.destination], canLand(on: body) else { return nil }
         let currentBay = bay

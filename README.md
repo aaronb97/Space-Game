@@ -1,6 +1,8 @@
 # Space Game
 
-Space Game is an offline iOS game about delivering bricks across the solar system. Start on Earth, collect one brick per local day while traveling, and deliver it at its destination. Spend your earnings on cargo space, radar range, or engine speed. Tap the flight readout to choose a course. If you are still traveling after the launch date, you can collect a manual speed boost each local day. The game saves your progress on the device.
+Space Game is an offline iOS game about delivering bricks across the solar system. Start on Earth, collect one brick per local day while traveling, and deliver it at its destination. Spend your earnings on cargo space, radar range, or engine speed. Tap the flight readout to choose a course. While in flight, you can collect a manual speed boost eight hours after setting a course or collecting the previous boost. The game saves your progress on the device.
+
+The game is a long-form strategy puzzle about planning several deliveries ahead. A brick bound for Mars might pay for your next upgrade, but carrying it there may mean passing up another delivery along the way.
 
 ## Build
 
@@ -10,6 +12,10 @@ The app supports iOS 15 and later, and uses Apple's SDK frameworks. Build the Xc
 xcodebuild -project 'Space Game 2.xcodeproj' -scheme 'Space Game 2' \
   -destination 'generic/platform=iOS Simulator' build
 ```
+
+## Gameplay balance simulator
+
+Run `python3 tools/balance/run.py` from the repository root on a Mac with Swift and Python 3. The [balance study](docs/gameplay-balance.md) includes the boost and freight recommendation, the measured trade-offs, and commands for changing the constants and player schedules.
 
 ## The map
 

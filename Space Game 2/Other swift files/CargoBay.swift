@@ -97,14 +97,19 @@ struct CargoBay {
     }
 
     func canFit(_ brick: BrickDefinition) -> Bool {
+        firstPlacement(of: brick) != nil
+    }
+
+    func firstPlacement(of brick: BrickDefinition) -> (rotation: Int, anchor: CargoCell)? {
         for rotation in brick.rotations.indices {
             for y in 0..<height {
-                for x in 0..<width where permits(brick, rotation: rotation, at: CargoCell(x: x, y: y)) {
-                    return true
+                for x in 0..<width {
+                    let anchor = CargoCell(x: x, y: y)
+                    if permits(brick, rotation: rotation, at: anchor) { return (rotation, anchor) }
                 }
             }
         }
-        return false
+        return nil
     }
 
     func canFitInEmptyBay(_ brick: BrickDefinition) -> Bool {

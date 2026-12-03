@@ -8,11 +8,8 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     private let cargoImpact = UIImpactFeedbackGenerator(style: .light)
     private let successFeedback = UINotificationFeedbackGenerator()
     private let notificationCenter = UNUserNotificationCenter.current()
-#if DEBUG
-    private let arrivalNotification = "Landed.Dev"
-#else
     private let arrivalNotification = "Landed"
-#endif
+    private let legacyArrivalNotification = "Landed.Dev"
     private var mapCamera = MapCamera()
     private var cameraReturn: (camera: MapCamera, beganAt: TimeInterval)?
     private var mapNeedsRender = true
@@ -339,7 +336,9 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
             if progress == 1 { self.cameraReturn = nil }
             cameraChanged(fromZoom: previousZoom)
         }
-        refresh(at: gameDate, updateStatus: updateStatus, animationDuration: elapsed)
+        let now = gameDate
+        refresh(at: now, updateStatus: updateStatus, animationDuration: elapsed)
+        if panel == .flight, !updateStatus { updateFlightCountdowns(at: now) }
         if mapNeedsRender {
             mapNeedsRender = false
             renderMap()
@@ -352,7 +351,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         lastFrameTime = nil
         let now = gameDate
         refresh(at: now, updateStatus: true)
-        BoostReminder.schedule(for: progress, at: now)
+        BoostReminder.schedule(for: progress)
     }
 
     private func refresh(at now: Date, updateStatus: Bool, animationDuration: TimeInterval = 0) {
@@ -499,31 +498,42 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     }
 
     private func updateConsole(at now: Date, boostedFrom previous: Flight? = nil) {
-        let canBoost = progress.canBoost(at: now)
-        consoleView.boostButton.isHidden = !canBoost
         if let flight = progress.flight {
-            func eta(_ flight: Flight, at date: Date) -> OdometerReading {
-                .eta(to: flight.destination, seconds: Int(max(0, flight.arrivesAt.timeIntervalSince(date))))
-            }
             if let previous, !UIAccessibility.isReduceMotionEnabled {
+                func eta(_ flight: Flight, at date: Date) -> OdometerReading {
+                    let seconds = Int(ceil(max(0, flight.arrivesAt.timeIntervalSince(date))))
+                    return .countdown("Time to \(flight.destination): ", seconds: seconds)
+                }
                 boostTickerStartedAt = CACurrentMediaTime()
                 let end = now.addingTimeInterval(BoostTickerTiming.duration)
                 consoleView.speedLabel.display(.speed(flight.speed), rollingFrom: .speed(previous.speed))
                 consoleView.timeToDestLabel.display(eta(flight, at: end), rollingFrom: eta(previous, at: now), increasing: false)
             } else if boostTickerStartedAt == nil {
                 consoleView.speedLabel.display(.speed(flight.speed))
-                consoleView.timeToDestLabel.display(eta(flight, at: now))
             }
-            let nextDay = progress.nextBoostBoundary(after: now)
-            let wait = formatTime(Int(max(0, nextDay.timeIntervalSince(now))))
-            consoleView.timeToSpeedBoostLabel.text = canBoost ? nil : "Next boost in \(wait)"
         } else {
             boostTickerStartedAt = nil
             consoleView.speedLabel.display(.speed(0))
             consoleView.timeToDestLabel.display(OdometerReading("Docked at \(progress.dockedAt)"))
-            consoleView.timeToSpeedBoostLabel.text = nil
         }
-        consoleView.timeToSpeedBoostLabel.isHidden = consoleView.timeToSpeedBoostLabel.text == nil
+        updateFlightCountdowns(at: now)
+    }
+
+    private func updateFlightCountdowns(at now: Date) {
+        let canBoost = progress.canBoost(at: now)
+        let flight = progress.flight
+        let showBoostCountdown = !canBoost && flight.map { $0.boostAvailableAt < $0.arrivesAt } == true
+        consoleView.boostButton.isHidden = !canBoost
+        consoleView.timeToSpeedBoostLabel.isHidden = !showBoostCountdown
+        guard let flight else { return }
+        if boostTickerStartedAt == nil {
+            consoleView.timeToDestLabel.displayCountdown(until: flight.arrivesAt, at: now,
+                                                         caption: "Time to \(flight.destination): ")
+        }
+        if showBoostCountdown {
+            consoleView.timeToSpeedBoostLabel.displayCountdown(until: flight.boostAvailableAt, at: now,
+                                                               caption: "Next boost in ")
+        }
     }
 
     private func updateRocketAppearance() {
@@ -535,9 +545,15 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
     private func scheduleFlightNotifications() {
         let now = gameDate
-        BoostReminder.schedule(for: progress, at: now)
-        notificationCenter.removePendingNotificationRequests(withIdentifiers: [arrivalNotification])
-        guard let flight = progress.flight else { return }
+        BoostReminder.schedule(for: progress)
+        guard let flight = progress.flight, flight.arrivesAt > now else {
+            notificationCenter.removePendingNotificationRequests(withIdentifiers: [arrivalNotification, legacyArrivalNotification])
+            return
+        }
+
+        // Debug and Release share a bundle ID. Clear requests from older Debug builds.
+        notificationCenter.removePendingNotificationRequests(withIdentifiers: [legacyArrivalNotification])
+        // Adding a request with the same identifier replaces the pending arrival.
         notificationCenter.scheduleNotification(arrivalNotification, title: "You have landed on \(flight.destination)",
                                                 after: flight.arrivesAt.timeIntervalSince(now))
     }
@@ -699,7 +715,7 @@ extension GameScene {
         createStarfield()
         updateRocketAppearance()
 
-        notificationCenter.removeDeliveredNotifications(withIdentifiers: [arrivalNotification])
+        notificationCenter.removeDeliveredNotifications(withIdentifiers: [arrivalNotification, legacyArrivalNotification])
         scheduleFlightNotifications()
         consoleView.setNotification(nil)
         consoleView.cargoView.selection = .inventory

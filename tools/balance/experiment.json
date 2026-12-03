@@ -1,0 +1,25 @@
+{
+  "boostIntervals": ["daily", 12, 10, 8],
+  "brickIntervals": ["daily", 12, 10, 8],
+  "engineScale": 1,
+  "boostBonusScale": 1,
+  "startDates": ["2026-12-02", "2027-02-02", "2027-04-02", "2027-06-02", "2027-08-02", "2027-10-02"],
+  "days": 30,
+  "trialsPerStart": 24,
+  "seed": 20261202,
+  "profiles": [
+    {"name": "once", "hours": [19], "jitterMinutes": 45, "missChance": 0.1},
+    {"name": "twice-exact", "hours": [8, 20], "jitterMinutes": 0, "missChance": 0},
+    {"name": "twice-flexible", "hours": [8, 20], "jitterMinutes": 60, "missChance": 0.1},
+    {"name": "daytime", "hours": [9, 18], "jitterMinutes": 45, "missChance": 0.1},
+    {"name": "three-exact", "hours": [7, 15, 23], "jitterMinutes": 0, "missChance": 0}
+  ],
+  "routePolicy": "explore",
+  "purchaseOrder": [
+    "radar", "cargo", "rerolls", "engine", "radar", "engine", "cargo", "radar", "speedBoost",
+    "engine", "radar", "directionalSpeedBonus", "engine", "cargo", "rerolls", "radar", "engine",
+    "speedBoost", "flotationDevice", "cargo", "radar", "engine", "radar", "speedBoost", "rerolls",
+    "engine", "cargo", "directionalSpeedBonus", "radar", "engine", "rerolls", "speedBoost", "engine",
+    "directionalSpeedBonus", "rerolls", "engine"
+  ]
+}

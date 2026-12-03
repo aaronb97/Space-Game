@@ -58,15 +58,16 @@ struct OdometerReading {
         return reading
     }
 
-    static func eta(to destination: String, seconds: Int) -> Self {
-        var reading = Self("Time to \(destination): ")
-        let parts = TimePart.visible(in: seconds)
-        if parts.isEmpty {
-            reading.appendLiteral(formatTime(seconds), key: "underMinute")
-        }
-        for (index, part) in parts.enumerated() {
+    static func countdown(_ caption: String, seconds: Int) -> Self {
+        var reading = Self(caption)
+        for (index, part) in TimePart.visible(in: seconds, includingSeconds: true).enumerated() {
             if index > 0 { reading.appendLiteral(" ", key: "space" + part.unit) }
-            reading.appendNumber(String(part.value), key: part.unit, total: part.total, radix: part.radix)
+            let value = String(part.value)
+            // Keep lower-place wheels present when a unit rolls through zero.
+            let width = part.radix.map { String($0 - 1).count } ?? 1
+            let padding = index > 0 || part.unit == "s" ? max(0, width - value.count) : 0
+            let digits = String(repeating: "0", count: padding) + value
+            reading.appendNumber(digits, key: part.unit, total: part.total, radix: part.radix)
             reading.appendLiteral(part.unit, key: part.unit)
         }
         return reading
@@ -141,6 +142,8 @@ final class OdometerLabel: UIView {
     private var endHeight: CGFloat = 0
     private var progress: CGFloat = 1
     private var direction: CGFloat = 1
+    private var countdown: (deadline: Date, caption: String, seconds: Int)?
+    private var countdownRollStartedAt: TimeInterval?
 
     init() {
         super.init(frame: .zero)
@@ -154,6 +157,8 @@ final class OdometerLabel: UIView {
     required init?(coder: NSCoder) { fatalError() }
 
     func display(_ value: OdometerReading, rollingFrom old: OdometerReading? = nil, increasing: Bool = true) {
+        countdown = nil
+        countdownRollStartedAt = nil
         let text = value.text
         guard old != nil || previous != nil || accessibilityLabel != text else { return }
         accessibilityLabel = text
@@ -162,6 +167,22 @@ final class OdometerLabel: UIView {
         direction = increasing ? 1 : -1
         progress = old == nil ? 1 : 0
         rebuildLayout()
+    }
+
+    func displayCountdown(until deadline: Date, at now: Date, caption: String) {
+        let seconds = Int(ceil(max(0, deadline.timeIntervalSince(now))))
+        let sameCountdown = countdown?.deadline == deadline && countdown?.caption == caption
+        if !sameCountdown || countdown?.seconds != seconds {
+            let rolls = sameCountdown && countdown?.seconds == seconds + 1 && !UIAccessibility.isReduceMotionEnabled
+            display(.countdown(caption, seconds: seconds), rollingFrom: rolls ? reading : nil, increasing: false)
+            countdown = (deadline, caption, seconds)
+            if rolls { countdownRollStartedAt = CACurrentMediaTime() }
+        }
+        if let start = countdownRollStartedAt {
+            let fraction = UIAccessibility.isReduceMotionEnabled ? 1 : min(1, (CACurrentMediaTime() - start) / 0.25)
+            advance(to: fraction * (2 - fraction))
+            if fraction == 1 { countdownRollStartedAt = nil }
+        }
     }
 
     func advance(to fraction: Double) {

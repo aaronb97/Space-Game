@@ -3,7 +3,7 @@ import UIKit
 final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
     let speedLabel = OdometerLabel()
     let timeToDestLabel = OdometerLabel()
-    let timeToSpeedBoostLabel = UILabel()
+    let timeToSpeedBoostLabel = OdometerLabel()
     let notificationLabel = UILabel()
     let boostButton = UIButton(type: .system)
     let flightContent = UIView()
@@ -64,7 +64,7 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
             ])
         }
 
-        for label in [timeToSpeedBoostLabel, notificationLabel, infoLabel] {
+        for label in [notificationLabel, infoLabel] {
             label.font = .monospacedSystemFont(ofSize: 14, weight: .regular)
             label.textColor = .white
             label.numberOfLines = 0
@@ -92,6 +92,7 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
         NSLayoutConstraint.activate([
             speedLabel.widthAnchor.constraint(equalTo: status.widthAnchor),
             timeToDestLabel.widthAnchor.constraint(equalTo: status.widthAnchor),
+            timeToSpeedBoostLabel.widthAnchor.constraint(equalTo: status.widthAnchor),
             status.leadingAnchor.constraint(equalTo: flightContent.leadingAnchor, constant: 6),
             status.trailingAnchor.constraint(equalTo: flightContent.trailingAnchor, constant: -6),
             status.topAnchor.constraint(equalTo: flightContent.topAnchor, constant: 8)
