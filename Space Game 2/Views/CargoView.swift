@@ -488,81 +488,57 @@ private func addCargoPulse(on layer: CALayer, keyPath: String, from start: Any, 
 }
 
 private final class BrickShapeView: UIView {
-    private let shape: CargoShape
-    private let color: UIColor
-    private let cellSize: CGFloat
-    private let selected: Bool
-    private lazy var outline: CGPath = makeOutline()
-
     init(shape: CargoShape, color: UIColor, cellSize: CGFloat, selected: Bool = false,
          deliverable: Bool = false) {
-        self.shape = shape
-        self.color = color
-        self.cellSize = cellSize
-        self.selected = selected
         super.init(frame: CGRect(x: 0, y: 0, width: CGFloat(shape.width) * cellSize,
                                  height: CGFloat(shape.height) * cellSize))
         isOpaque = false
         isUserInteractionEnabled = false
-        backgroundColor = .clear
-        if deliverable { addDeliveryOutline() }
+        backgroundColor = color
+
+        let footprint = CGMutablePath()
+        let perimeter = CGMutablePath()
+        for cell in shape.cells {
+            let frame = cargoCellFrame(cell, rows: shape.height, cellSize: cellSize)
+            footprint.addRect(frame)
+            for offset in CargoCell.edgeOffsets where !shape.cells.contains(cell + offset) {
+                if offset.x != 0 {
+                    let x = offset.x > 0 ? frame.maxX : frame.minX
+                    perimeter.move(to: CGPoint(x: x, y: frame.minY))
+                    perimeter.addLine(to: CGPoint(x: x, y: frame.maxY))
+                } else {
+                    let y = offset.y > 0 ? frame.minY : frame.maxY
+                    perimeter.move(to: CGPoint(x: frame.minX, y: y))
+                    perimeter.addLine(to: CGPoint(x: frame.maxX, y: y))
+                }
+            }
+        }
+
+        // Keep the fill and the inner half of the perimeter stroke inside occupied cells.
+        let mask = CAShapeLayer()
+        mask.frame = bounds
+        mask.path = footprint
+        layer.mask = mask
+
+        let border = CAShapeLayer()
+        border.frame = bounds
+        border.path = perimeter
+        border.fillColor = nil
+        border.lineCap = .square
+        if selected {
+            border.lineWidth = 3
+            border.strokeColor = UIColor.white.cgColor
+        } else if deliverable {
+            border.lineWidth = 5
+            border.strokeColor = UIColor.white.cgColor
+            addCargoPulse(on: border, keyPath: "strokeColor", from: UIColor.white.cgColor, to: UIColor.gray.cgColor)
+        } else {
+            border.lineWidth = 1.5
+            border.strokeColor = UIColor.black.withAlphaComponent(0.65).cgColor
+        }
+        layer.addSublayer(border)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
-
-    override func draw(_ rect: CGRect) {
-        guard let context = UIGraphicsGetCurrentContext() else { return }
-        context.setFillColor(color.cgColor)
-        context.setShouldAntialias(false)
-        for cell in shape.cells {
-            context.fill(cargoCellFrame(cell, rows: shape.height, cellSize: cellSize))
-        }
-        context.setShouldAntialias(true)
-        context.setStrokeColor((selected ? UIColor.white : UIColor.black.withAlphaComponent(0.65)).cgColor)
-        context.setLineWidth(selected ? 3 : 1.5)
-        context.setLineCap(.square)
-        context.addPath(outline)
-        context.strokePath()
-    }
-
-    private func makeOutline() -> CGPath {
-        let path = CGMutablePath()
-        for cell in shape.cells {
-            let frame = cargoCellFrame(cell, rows: shape.height, cellSize: cellSize)
-            for offset in CargoCell.edgeOffsets where !shape.cells.contains(cell + offset) {
-                if offset.x != 0 {
-                    let x = offset.x > 0 ? frame.maxX : frame.minX
-                    path.move(to: CGPoint(x: x, y: frame.minY))
-                    path.addLine(to: CGPoint(x: x, y: frame.maxY))
-                } else {
-                    let y = offset.y > 0 ? frame.minY : frame.maxY
-                    path.move(to: CGPoint(x: frame.minX, y: y))
-                    path.addLine(to: CGPoint(x: frame.maxX, y: y))
-                }
-            }
-        }
-        return path
-    }
-
-    private func addDeliveryOutline() {
-        let highlight = CAShapeLayer()
-        highlight.frame = bounds
-        highlight.path = outline
-        highlight.fillColor = nil
-        highlight.strokeColor = UIColor.white.cgColor
-        highlight.lineWidth = 5
-        highlight.lineCap = .square
-
-        // Center the stroke on the outline and keep only the part within occupied cells.
-        let footprint = CGMutablePath()
-        footprint.addRects(shape.cells.map { cargoCellFrame($0, rows: shape.height, cellSize: cellSize) })
-        let mask = CAShapeLayer()
-        mask.frame = highlight.bounds
-        mask.path = footprint
-        mask.fillColor = UIColor.black.cgColor
-        highlight.mask = mask
-        layer.addSublayer(highlight)
-        addCargoPulse(on: highlight, keyPath: "strokeColor", from: UIColor.white.cgColor, to: UIColor.gray.cgColor)
-    }
 }
