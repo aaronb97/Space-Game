@@ -212,7 +212,7 @@ final class CargoView: ScrollPanelView {
         if let window = definition.collectionWindow { addText(window.note) }
       }
 
-    case .stored(let id, let rotation, let pendingOffer):
+    case .stored(let id, let rotation, _):
       if let brick = progress.cargo.first(where: { $0.id == id }) {
         selectedID = id
         let canMove = brick.definition.canMoveAfterPlacement
@@ -220,12 +220,11 @@ final class CargoView: ScrollPanelView {
           let movingBay = CargoBay(
             level: progress.level(.cargo), bricks: progress.cargo, excluding: id)
           placement = (brick.definition, rotation, movingBay)
-        }
-        if let pendingOffer, pendingOffer.id == currentOffer?.id {
-          let shape =
-            brick.definition.rotations.count == 1
-            ? brick.placedShape : brick.definition.rotations[rotation]
-          storedPreview = footprint(brick.definition, shape: shape, cellSize: 14, selected: true)
+          let rotations = brick.definition.rotations
+          if rotations.count > 1, rotations[rotation].cells != brick.placedShape.cells {
+            storedPreview = footprint(
+              brick.definition, shape: rotations[rotation], cellSize: 14, selected: true)
+          }
         }
         let trash = iconButton("trash", label: "Discard brick", tint: .systemRed) { [weak scene] in
           scene?.confirmDiscard(id)
