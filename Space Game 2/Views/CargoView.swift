@@ -125,15 +125,28 @@ class ScrollPanelView: UIScrollView {
 }
 
 final class CargoView: ScrollPanelView {
+    struct OfferPlacement: Equatable {
+        let id: UUID
+        let rotation: Int
+    }
+
     enum Selection: Equatable {
         case inventory
-        case offer(UUID, Int)
-        case stored(UUID, Int)
+        case offer(OfferPlacement)
+        case stored(UUID, Int, pendingOffer: OfferPlacement? = nil)
+
+        var pendingOffer: OfferPlacement? {
+            switch self {
+            case .inventory: return nil
+            case .offer(let offer): return offer
+            case .stored(_, _, let offer): return offer
+            }
+        }
     }
 
     var selection = Selection.inventory
     private(set) var displayedOfferID: UUID?
-    private weak var gridScroll: UIScrollView?
+    private(set) weak var gridScroll: UIScrollView?
     private var expiryCountdown: (deadline: Date, label: UILabel)?
 
     override init() {
@@ -161,7 +174,9 @@ final class CargoView: ScrollPanelView {
         addPanelHeader("Cargo", balance: progress.balance)
         if let notice { addText(notice, color: .systemYellow) }
 
+        let cellSize: CGFloat = 22
         var placement: (definition: BrickDefinition, rotation: Int, bay: CargoBay)?
+        var storedPreview: UIView?
         var selectedID: UUID?
         var selectedDeliveryID: UUID?
         switch selection {
@@ -169,24 +184,27 @@ final class CargoView: ScrollPanelView {
             if progress.isCargoLoadingBlocked {
                 addText("Eris blocks new cargo. Deliver or discard it to collect again.", color: .systemYellow)
             } else if progress.canCollect(at: now) {
-                addAction(currentOffer == nil ? "Collect Brick" : "Resume brick placement") { [weak scene] in
+                addAction("Collect Brick") { [weak scene] in
                     scene?.collectCargo()
                 }
             }
 
-        case .offer(let id, let rotation):
-            if let offer = currentOffer, offer.id == id,
+        case .offer(let draft):
+            if let offer = currentOffer, offer.id == draft.id,
                let definition = BrickCatalog.byDestination[offer.destination] {
-                placement = (definition, rotation, bay)
+                placement = (definition, draft.rotation, bay)
                 let remaining = offer.rerollsRemaining(allowance: progress.level(.rerolls))
                 let reroll = rerollButton(remaining: remaining) { [weak scene] in
-                    scene?.rerollCargo(id)
+                    scene?.rerollCargo(draft.id)
                 }
-                addBrickHeader(definition, payout: offer.payout, scene: scene, trailing: [reroll])
+                let close = iconButton("xmark", label: "Deselect brick") { [weak scene] in
+                    scene?.deselectCargo()
+                }
+                addBrickHeader(definition, payout: offer.payout, scene: scene, trailing: [reroll, close])
                 if let window = definition.collectionWindow { addText(window.note) }
             }
 
-        case .stored(let id, let rotation):
+        case .stored(let id, let rotation, let pendingOffer):
             if let brick = progress.cargo.first(where: { $0.id == id }) {
                 selectedID = id
                 let canMove = brick.definition.canMoveAfterPlacement
@@ -194,11 +212,16 @@ final class CargoView: ScrollPanelView {
                     let movingBay = CargoBay(level: progress.level(.cargo), bricks: progress.cargo, excluding: id)
                     placement = (brick.definition, rotation, movingBay)
                 }
+                if let pendingOffer, pendingOffer.id == currentOffer?.id {
+                    let shape = brick.definition.rotations.count == 1
+                        ? brick.placedShape : brick.definition.rotations[rotation]
+                    storedPreview = footprint(brick.definition, shape: shape, cellSize: 14, selected: true)
+                }
                 let trash = iconButton("trash", label: "Discard brick", tint: .systemRed) { [weak scene] in
                     scene?.confirmDiscard(id)
                 }
                 let close = iconButton("xmark", label: "Deselect brick") { [weak scene] in
-                    scene?.editCargo(.inventory)
+                    scene?.deselectCargo()
                 }
                 if progress.canDeliver(brick, at: now) { selectedDeliveryID = id }
                 addBrickHeader(brick.definition, payout: brick.payout, scene: scene, trailing: [trash, close],
@@ -212,14 +235,9 @@ final class CargoView: ScrollPanelView {
             if !placement.bay.canFit(placement.definition) {
                 addText("This brick cannot fit in the current arrangement.", color: .systemYellow)
             }
-            if case .offer = selection {
-                stack.addArrangedSubview(footprint(placement.definition, rotation: placement.rotation))
-            } else if placement.definition.rotations.count > 1 {
-                stack.addArrangedSubview(footprint(placement.definition, rotation: placement.rotation))
-            }
         }
+        if let storedPreview { stack.addArrangedSubview(storedPreview) }
 
-        let cellSize: CGFloat = 22
         let columns = max(bay.width, (bay.occupancy.keys.map(\.x).max() ?? -1) + 1)
         let rows = max(bay.height, (bay.occupancy.keys.map(\.y).max() ?? -1) + 1)
         if columns > bay.width || rows > bay.height {
@@ -232,8 +250,15 @@ final class CargoView: ScrollPanelView {
         grid.translatesAutoresizingMaskIntoConstraints = false
         scroll.addSubview(grid)
 
-        let list = makeCargoList(progress.cargo)
-        let cargoRow = UIStackView(arrangedSubviews: [scroll, list])
+        let sidebar: UIView
+        if let draft = selection.pendingOffer, let offer = currentOffer, offer.id == draft.id,
+           let definition = BrickCatalog.byDestination[offer.destination] {
+            sidebar = footprint(definition, shape: definition.rotations[draft.rotation], cellSize: cellSize,
+                                selected: selection == .offer(draft))
+        } else {
+            sidebar = makeCargoList(progress.cargo)
+        }
+        let cargoRow = UIStackView(arrangedSubviews: [scroll, sidebar])
         cargoRow.alignment = .top
         cargoRow.spacing = 8
         cargoRow.translatesAutoresizingMaskIntoConstraints = false
@@ -249,7 +274,7 @@ final class CargoView: ScrollPanelView {
             cargoRow.trailingAnchor.constraint(lessThanOrEqualTo: cargoArea.trailingAnchor),
             cargoRow.topAnchor.constraint(greaterThanOrEqualTo: cargoArea.topAnchor),
             cargoRow.bottomAnchor.constraint(lessThanOrEqualTo: cargoArea.bottomAnchor),
-            list.widthAnchor.constraint(equalToConstant: 110),
+            sidebar.widthAnchor.constraint(equalToConstant: 110),
             preferredGridWidth,
             grid.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
             grid.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
@@ -306,8 +331,6 @@ final class CargoView: ScrollPanelView {
         gridScroll = scroll
         if let selectedDeliveryID {
             addAction("Deliver Brick") { [weak scene] in scene?.deliver(selectedDeliveryID) }
-        } else if case .offer = selection, placement != nil, !progress.cargo.isEmpty {
-            addAction("View stored cargo") { [weak scene] in scene?.editCargo(.inventory) }
         }
     }
 
@@ -418,16 +441,18 @@ final class CargoView: ScrollPanelView {
         return button
     }
 
-    private func footprint(_ definition: BrickDefinition, rotation: Int) -> UIView {
-        let shape = definition.rotations[rotation]
-        let cellSize: CGFloat = 14
-        let piece = BrickShapeView(shape: shape, color: UIColor(definition.color), cellSize: cellSize)
+    private func footprint(_ definition: BrickDefinition, shape: CargoShape, cellSize: CGFloat,
+                           selected: Bool = false) -> UIView {
+        let piece = BrickShapeView(shape: shape, color: UIColor(definition.color), cellSize: cellSize,
+                                   selected: selected)
         piece.translatesAutoresizingMaskIntoConstraints = false
         piece.widthAnchor.constraint(equalToConstant: piece.bounds.width).isActive = true
         piece.heightAnchor.constraint(equalToConstant: piece.bounds.height).isActive = true
         piece.addSubview(anchorMarker(in: cargoCellFrame(shape.anchorOffset, rows: shape.height, cellSize: cellSize)))
         piece.isAccessibilityElement = true
         piece.accessibilityLabel = "\(definition.name) shape"
+        piece.accessibilityValue = "\(shape.width) columns by \(shape.height) rows"
+        if selected { piece.accessibilityTraits.insert(.selected) }
         let column = UIStackView(arrangedSubviews: [piece])
         column.axis = .vertical
         column.alignment = .center

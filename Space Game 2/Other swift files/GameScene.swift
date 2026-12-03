@@ -44,6 +44,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     private var consoleBottom: NSLayoutConstraint!
     private let setACourseButton = UIButton(type: .system)
     private let flightTap = UITapGestureRecognizer()
+    private let cargoBackgroundTap = UITapGestureRecognizer()
     private let cancelButton = UIButton(type: .system)
     let goButton = UIButton(type: .system)
     var planetSelection: Planet?
@@ -92,6 +93,11 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         flightTap.addTarget(self, action: #selector(tapFlightPanel))
         flightTap.delegate = self
         consoleView.flightContent.addGestureRecognizer(flightTap)
+
+        cargoBackgroundTap.addTarget(self, action: #selector(tapOutsideCargo))
+        cargoBackgroundTap.delegate = self
+        cargoBackgroundTap.cancelsTouchesInView = false
+        view.addGestureRecognizer(cargoBackgroundTap)
 
         let safeArea = view.safeAreaLayoutGuide
         consoleHeight = consoleView.heightAnchor.constraint(equalToConstant: 225)
@@ -248,6 +254,9 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        if gestureRecognizer === cargoBackgroundTap {
+            return panel == .cargo && consoleView.cargoView.selection != .inventory
+        }
         guard panel == .flight else { return false }
         if gestureRecognizer === flightTap { return true }
         if gestureRecognizer is UIPanGestureRecognizer { return mapCamera.isZoomedOut }
@@ -257,6 +266,16 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard let touchedView = touch.view else { return false }
+        if gestureRecognizer === cargoBackgroundTap {
+            guard panel == .cargo else { return false }
+            let grid = consoleView.cargoView.gridScroll
+            var candidate: UIView? = touchedView
+            while let view = candidate {
+                if view is UIControl || view === grid { return false }
+                candidate = view.superview
+            }
+            return true
+        }
         if gestureRecognizer === flightTap {
             var candidate: UIView? = touchedView
             while let view = candidate, view !== consoleView.flightContent {
@@ -750,22 +769,34 @@ extension GameScene {
                               random: &random) {
             progress.save()
         }
-        consoleView.cargoView.selection = currentCargoOffer.map { .offer($0.id, 0) } ?? .inventory
+        consoleView.cargoView.selection = currentCargoOffer.map { .offer(.init(id: $0.id, rotation: 0)) } ?? .inventory
         showPanel(.cargo)
         if currentCargoOffer == nil {
             refreshCargo(notice: "No eligible brick offers right now. Initial offers must be more than 30 minutes away.")
         }
     }
 
-    func editCargo(_ selection: CargoView.Selection, notice: String? = nil) {
+    private func editCargo(_ selection: CargoView.Selection, notice: String? = nil) {
         consoleView.cargoView.selection = selection
         refreshCargo(notice: notice)
+    }
+
+    @objc private func tapOutsideCargo() {
+        deselectCargo()
+    }
+
+    func deselectCargo(notice: String? = nil) {
+        if case .stored(_, _, let pendingOffer?) = consoleView.cargoView.selection {
+            editCargo(.offer(pendingOffer), notice: notice)
+        } else {
+            editCargo(.inventory, notice: notice)
+        }
     }
 
     func rerollCargo(_ id: UUID) {
         let now = gameDate
         refresh(at: now, updateStatus: true)
-        guard case .offer(let displayed, _) = consoleView.cargoView.selection, displayed == id,
+        guard case .offer(let displayed) = consoleView.cargoView.selection, displayed.id == id,
               let offer = progress.availableCargoOffer(at: now), offer.id == id else { return }
         guard offer.rerollsRemaining(allowance: progress.level(.rerolls)) > 0 else {
             confirmSkipCargo(id)
@@ -776,7 +807,7 @@ extension GameScene {
         // An unsuccessful final reroll may still have committed its 50/50 choice.
         progress.save()
         if replaced, let offer = currentCargoOffer {
-            editCargo(.offer(offer.id, 0))
+            editCargo(.offer(.init(id: offer.id, rotation: 0)))
         } else {
             refreshCargo(notice: "No new eligible brick right now. Your reroll is still available.")
         }
@@ -804,10 +835,11 @@ extension GameScene {
         refresh(at: gameDate, updateStatus: true)
         // Saved rotation indices follow the catalog's counterclockwise order.
         switch consoleView.cargoView.selection {
-        case .offer(let id, let rotation): editCargo(.offer(id, (rotation + count - 1) % count))
-        case .stored(let id, let rotation):
+        case .offer(let draft):
+            editCargo(.offer(.init(id: draft.id, rotation: (draft.rotation + count - 1) % count)))
+        case .stored(let id, let rotation, let pendingOffer):
             guard progress.cargo.contains(where: { $0.id == id && $0.definition.canMoveAfterPlacement }) else { return }
-            editCargo(.stored(id, (rotation + count - 1) % count))
+            editCargo(.stored(id, (rotation + count - 1) % count, pendingOffer: pendingOffer))
         case .inventory: break
         }
     }
@@ -820,31 +852,35 @@ extension GameScene {
         switch selection {
         case .inventory:
             selectStoredBrick(brick)
-        case .offer(let id, let rotation):
+        case .offer(let draft):
+            if let brick {
+                selectStoredBrick(brick)
+                return
+            }
             var random = SystemRandomNumberGenerator()
-            guard let result = progress.loadBrick(offerID: id, rotation: rotation, anchor: cell, at: now,
+            guard let result = progress.loadBrick(offerID: draft.id, rotation: draft.rotation, anchor: cell, at: now,
                                                    random: &random) else { return }
             progress.save()
             updateCourseControls(at: now)
             switch result {
-            case .loaded:
+            case .loaded(let id):
                 cargoImpact.impactOccurred()
-                editCargo(.inventory)
+                editCargo(.stored(id, draft.rotation))
             case .exploded(let destroyedCount):
                 let neighbors = destroyedCount == 1 ? "neighboring brick" : "neighboring bricks"
                 let damage = destroyedCount > 0 ? " It destroyed \(destroyedCount) \(neighbors)." : ""
                 editCargo(.inventory, notice: "Haumea exploded." + damage)
             }
-        case .stored(let id, let rotation):
+        case .stored(let id, let rotation, _):
             if let brick, brick != id {
                 selectStoredBrick(brick)
             } else if let selected = progress.cargo.first(where: { $0.id == id }),
                       selected.anchor == cell, selected.rotation == rotation {
-                editCargo(.inventory)
+                deselectCargo()
             } else if progress.moveBrick(id: id, rotation: rotation, anchor: cell, at: now) {
                 cargoImpact.impactOccurred()
                 progress.save()
-                editCargo(.inventory)
+                deselectCargo()
             }
         }
     }
@@ -852,7 +888,7 @@ extension GameScene {
     private func selectStoredBrick(_ id: UUID?) {
         guard let brick = progress.cargo.first(where: { $0.id == id }) else { return }
         let rotation = brick.definition.rotations.indices.contains(brick.rotation) ? brick.rotation : 0
-        editCargo(.stored(brick.id, rotation))
+        editCargo(.stored(brick.id, rotation, pendingOffer: consoleView.cargoView.selection.pendingOffer))
     }
 
     func deliver(_ id: UUID) {
@@ -860,8 +896,7 @@ extension GameScene {
         refresh(at: now, updateStatus: true)
         guard let payout = progress.deliverBrick(id: id, at: now) else { return }
         progress.save()
-        consoleView.cargoView.selection = .inventory
-        refreshCargo(notice: "Delivered for \(payout) space money.")
+        deselectCargo(notice: "Delivered for \(payout) space money.")
     }
 
     func confirmDiscard(_ id: UUID) {
@@ -876,18 +911,24 @@ extension GameScene {
             self.refresh(at: now, updateStatus: true)
             guard self.progress.discardBrick(id: id, at: now) else { return }
             self.progress.save()
-            self.editCargo(.inventory)
+            self.deselectCargo()
         })
         controller.present(alert, animated: true)
     }
 
     private func refreshCargo(notice: String? = nil) {
         let cargoView = consoleView.cargoView
+        let offerID = currentCargoOffer?.id
         switch cargoView.selection {
-        case .offer(let id, _) where currentCargoOffer?.id != id:
+        case .offer(let draft) where offerID != draft.id:
             cargoView.selection = .inventory
-        case .stored(let id, _) where !progress.cargo.contains(where: { $0.id == id }):
-            cargoView.selection = .inventory
+        case .stored(let id, let rotation, let pendingOffer):
+            let availableOffer = pendingOffer.flatMap { $0.id == offerID ? $0 : nil }
+            if !progress.cargo.contains(where: { $0.id == id }) {
+                cargoView.selection = availableOffer.map { .offer($0) } ?? .inventory
+            } else if pendingOffer != availableOffer {
+                cargoView.selection = .stored(id, rotation)
+            }
         default: break
         }
         cargoView.render(scene: self, notice: notice)

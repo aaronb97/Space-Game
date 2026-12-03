@@ -142,7 +142,7 @@ struct DailyCargoOffer: Codable {
 
 struct GameProgress: Codable {
     enum CargoLoadResult {
-        case loaded, exploded(destroyedCount: Int)
+        case loaded(UUID), exploded(destroyedCount: Int)
     }
 
     struct CoursePreview {
@@ -421,7 +421,7 @@ struct GameProgress: Codable {
             return .exploded(destroyedCount: destroyed.count)
         }
         cargo.append(brick)
-        return .loaded
+        return .loaded(brick.id)
     }
 
     mutating func moveBrick(id: UUID, rotation: Int, anchor: CargoCell, at date: Date) -> Bool {

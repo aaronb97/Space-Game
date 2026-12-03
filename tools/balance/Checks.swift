@@ -50,13 +50,17 @@ struct Checks {
         let offer = cargoGame.availableCargoOffer(at: launch, period: period)!
         precondition(offer.destination == "The Moon" && offer.payout == 10)
         let placement = cargoGame.bay.firstPlacement(of: BrickCatalog.byDestination[offer.destination]!)!
-        precondition(cargoGame.loadBrick(offerID: offer.id, rotation: placement.rotation, anchor: placement.anchor,
-                                         at: launch, period: period, random: &random) != nil)
+        guard case .loaded(let brickID)? = cargoGame.loadBrick(offerID: offer.id, rotation: placement.rotation,
+                                                               anchor: placement.anchor, at: launch, period: period,
+                                                               random: &random) else {
+            preconditionFailure("Expected the Moon brick to load successfully")
+        }
+        precondition(cargoGame.cargo.last?.id == brickID)
         clock.startWindow(at: launch)
         precondition(!cargoGame.canCollect(at: midnight, period: clock.period(at: midnight)))
         let landed = cargoGame.flight!.arrivesAt
         precondition(cargoGame.advance(to: landed, centers: sky.centers))
-        precondition(cargoGame.deliverBrick(id: cargoGame.cargo[0].id, at: landed) == 10)
+        precondition(cargoGame.deliverBrick(id: brickID, at: landed) == 10)
         precondition(cargoGame.purchase(.radar, expectedLevel: 0) && cargoGame.balance == 0)
         let dock = sky.position(of: cargoGame, at: landed)
         precondition(cargoGame.setCourse(to: "Earth", from: dock, centers: sky.centers, orbitalMotion: sky.motion, at: landed))
