@@ -1,0 +1,19 @@
+"Space Game 2/Views/CargoView.swift"
+  s_645f05a7575748::t_cb4640e79cd409 215,223-227
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f28b97c760f57ffa6ffc40357f92be1e0793d130",
+  "prompts": {},
+  "sessions": {
+    "s_645f05a7575748": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23c2a-fa2f-74d0-99b7-7c50ed799350",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
