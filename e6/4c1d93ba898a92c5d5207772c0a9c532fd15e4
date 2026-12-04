@@ -1,0 +1,21 @@
+"Space Game 2/Views/RadarArtwork.swift"
+  s_8105709558cd10::t_debf6c7a0700a3 63
+  s_8105709558cd10::t_b88460b8adb46c 68-79
+  s_8105709558cd10::t_3f36c8f683db21 58-62,64-67,80-94,110,178-181,183,212-217,235-236,240
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e64c1d93ba898a92c5d5207772c0a9c532fd15e4",
+  "prompts": {},
+  "sessions": {
+    "s_8105709558cd10": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a242c7-42c8-7e42-9384-6ed7b32c997f",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
