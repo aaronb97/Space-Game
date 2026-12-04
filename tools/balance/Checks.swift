@@ -4,6 +4,7 @@ import Foundation
 struct Checks {
   static func main() throws {
     try checkFlightPositions()
+    checkUnidentifiedRadarContacts()
     // 23:59 UTC. Calendar and rolling rules disagree one minute later.
     let launch = Date(timeIntervalSince1970: 86_400 * 20_000 + 86_340)
     let midnight = launch.addingTimeInterval(60)
@@ -99,17 +100,45 @@ struct Checks {
     var calendar = FreightClock(.daily)
     precondition(calendar.period(at: midnight) == calendar.period(at: launch) + 1)
     print(
-      "Passed orbit, flight, save compatibility, boost, cargo, payout, purchase and missed-window checks."
+      "Passed orbit, flight, radar, save compatibility, boost, cargo, payout, purchase and missed-window checks."
     )
+  }
+
+  static func checkUnidentifiedRadarContacts() {
+    let distances: [String: Double] = [
+      "Earth": 0, "The Moon": 0.4, "The Sun": 0.6, "Phobos": 0.8,
+      "Mars": 1.4, "Ceres": 1.5, "Jupiter": 1.6, "Venus": 1.7, "Mercury": 2,
+    ]
+    let centers = distances.mapValues { SpacePoint($0 * AU, 0, 0) }
+    let shortRange = Radar.reachable(level: 0, from: .zero, system: "Earth", centers: centers)
+    precondition(shortRange == ["Earth", "The Sun"])
+    precondition(
+      Radar.unidentifiedContacts(beyond: shortRange, from: .zero, centers: centers)
+        == ["Mars": 0.5, "Ceres": 0.4, "Jupiter": 0.3])
+
+    // The level-one fallback identifies Mars even though it exceeds the nominal range.
+    let extended = Radar.reachable(level: 1, from: .zero, system: "Earth", centers: centers)
+    precondition(extended.contains("Mars"))
+    precondition(
+      Radar.unidentifiedContacts(beyond: extended, from: .zero, centers: centers)
+        == ["Ceres": 0.5, "Jupiter": 0.4, "Venus": 0.3])
+
+    let wideRange = Radar.reachable(level: 2, from: .zero, system: "Earth", centers: centers)
+    precondition(
+      Radar.unidentifiedContacts(beyond: wideRange, from: .zero, centers: centers).isEmpty)
+    precondition(
+      Radar.unidentifiedContacts(beyond: [], from: .zero, centers: ["Pluto": SpacePoint(AU, 0, 0)])
+        == ["Pluto": 0.5])
   }
 
   static func checkFlightPositions() throws {
     let midnight = Date(timeIntervalSince1970: 20_000 * 86_400)
-    let before = OrbitCatalog.positions(at: midnight.addingTimeInterval(-1))
+    let frame = 1.0 / 60
+    let before = OrbitCatalog.positions(at: midnight.addingTimeInterval(-frame))
     let after = OrbitCatalog.positions(at: midnight)
     for name in ["Earth", "The Moon", "Phobos"] {
       let step = (after[name]! - before[name]!).length
-      precondition((1...50).contains(step), "Expected one second of orbital motion at midnight")
+      precondition((1...50).contains(step / frame), "Expected orbital motion within one frame")
     }
 
     // A daily-map save with two-coordinate points and a flight already underway.

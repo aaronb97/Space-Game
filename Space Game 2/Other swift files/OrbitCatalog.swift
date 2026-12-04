@@ -57,6 +57,7 @@ enum OrbitCatalog {
       ["Moon", "Rocky Planet", "Dwarf Planet", "Dwarf Planet Candidate"].contains(type)
     }
     var isGiantPlanet: Bool { type == "Planet" }
+    var hasOrbitTrail: Bool { orbit.period != nil }
 
     func surfaceDistance(from point: SpacePoint, center: SpacePoint) -> Double {
       max(0, (center - point).length - radius)

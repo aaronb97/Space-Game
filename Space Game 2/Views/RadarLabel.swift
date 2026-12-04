@@ -45,7 +45,8 @@ final class RadarLabel: SCNNode {
     rocket: SIMD3<Float>, rocketRadius: Float, docked: String?, active: Bool, elapsed: Float
   ) {
     guard viewport.width > 0, viewport.height > 0, let camera = eye.camera else { return }
-    guard active || bodies.contains(where: { !$0.label.isHidden }) else { return }
+    guard active || bodies.contains(where: { $0.unidentifiedOpacity != nil || !$0.label.isHidden })
+    else { return }
 
     let origin = eye.simdPosition
     let orientation = eye.simdOrientation
@@ -67,21 +68,25 @@ final class RadarLabel: SCNNode {
       )
     }
 
-    let spheres = bodies.map { body in
+    let contacts = bodies.map { body in
       (
-        body: body, position: body.globe.simdPosition,
-        radius: body.radius * (body.destination.type == "Star" ? RadarArtwork.solarHaloRadius : 1)
+        body: body, position: body.orbit.simdPosition,
+        radius: body.globe == nil
+          ? 0
+          : body.radius
+            * (body.destination.type == "Star" ? RadarArtwork.solarHaloRadius : 1)
       )
     }
+    let spheres = contacts.filter { $0.body.globe != nil }
     let discs = spheres.compactMap { sphere in
       project(sphere.position, radius: sphere.radius).map { (sphere.body, $0.0) }
     }
     let rocketDisc = project(rocket, radius: rocketRadius)?.0
     var candidates: [(body: RadarView.Body, frame: CGRect, distance: Float)] = []
-    for sphere in spheres {
-      let body = sphere.body
+    for contact in contacts {
+      let body = contact.body
       let label = body.label
-      guard let (disc, scale) = project(sphere.position, radius: sphere.radius),
+      guard let (disc, scale) = project(contact.position, radius: contact.radius),
         central.contains(disc.center)
       else {
         label.opacity = 0
@@ -93,17 +98,17 @@ final class RadarLabel: SCNNode {
         y: min(window.maxY - label.plateSize.height, disc.center.y + disc.radius + 4),
         width: label.plateSize.width, height: label.plateSize.height)
       label.simdPosition =
-        sphere.position
+        contact.position
         - eye.simdWorldUp * Float(frame.midY - disc.center.y) / scale
       label.simdOrientation = orientation
       label.simdScale = SIMD3(repeating: 1 / scale)
-      guard active else { continue }
+      guard active || body.unidentifiedOpacity != nil else { continue }
 
       if body.destination.type == "Moon" {
         guard
           let parent = spheres.first(where: { $0.body.destination.name == body.destination.system }
           ),
-          simd_distance(parent.position, sphere.position)
+          simd_distance(parent.position, contact.position)
             > 0.25 * min(disc.distance, simd_distance(origin, parent.position))
         else { continue }
       }
@@ -113,7 +118,7 @@ final class RadarLabel: SCNNode {
         continue
       }
 
-      let ray = (sphere.position - origin) / disc.distance
+      let ray = (contact.position - origin) / disc.distance
       let occulted = spheres.contains { other in
         guard other.body.label !== label else { return false }
         // Closest point on the finite eye-to-body segment, including the Sun's halo.
@@ -138,6 +143,9 @@ final class RadarLabel: SCNNode {
       let a = lhs.body.destination.name
       let b = rhs.body.destination.name
       if (a == docked) != (b == docked) { return a == docked }
+      let leftOpacity = lhs.body.unidentifiedOpacity ?? 1
+      let rightOpacity = rhs.body.unidentifiedOpacity ?? 1
+      if leftOpacity != rightOpacity { return leftOpacity > rightOpacity }
       return (lhs.distance, a) < (rhs.distance, b)
     }
     var occupied: [CGRect] = []
@@ -152,7 +160,8 @@ final class RadarLabel: SCNNode {
       let step = CGFloat(elapsed / 0.15)
       label.opacity =
         accepted.contains(body.destination.name)
-        ? min(1, label.opacity + step) : max(0, label.opacity - step)
+        ? min(CGFloat(body.unidentifiedOpacity ?? 1), label.opacity + step)
+        : max(0, label.opacity - step)
       label.isHidden = label.opacity == 0
     }
   }

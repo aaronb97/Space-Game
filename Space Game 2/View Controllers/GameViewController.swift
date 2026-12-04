@@ -12,6 +12,7 @@ final class GameViewController: UIViewController {
       return
     }
 
+    gameView.preferredFramesPerSecond = 60
     gameView.ignoresSiblingOrder = true
     let scene = GameScene(size: gameView.bounds.size)
     scene.scaleMode = .resizeFill

@@ -124,8 +124,25 @@ enum Radar {
     {
       range = nearest * 1.05
     }
-    return Set(distances.filter { $0.1 <= range }.map { $0.0.name })
+    return Set(distances.filter { $0.0.type == "Star" || $0.1 <= range }.map { $0.0.name })
   }
+
+  static let unidentifiedLabel = "???"
+
+  static func unidentifiedContacts(
+    beyond reachable: Set<String>, from point: SpacePoint, centers: [String: SpacePoint]
+  ) -> [String: Double] {
+    let nearest = OrbitCatalog.destinations.compactMap {
+      body -> (name: String, distance: Double)? in
+      guard body.hasOrbitTrail, body.type != "Moon", !reachable.contains(body.name),
+        let center = centers[body.name]
+      else { return nil }
+      return (body.name, body.surfaceDistance(from: point, center: center))
+    }.sorted { ($0.distance, $0.name) < ($1.distance, $1.name) }
+
+    return Dictionary(uniqueKeysWithValues: zip(nearest.map(\.name), [0.5, 0.4, 0.3]))
+  }
+
 }
 
 struct DailyCargoOffer: Codable {

@@ -4,7 +4,8 @@ final class RadarView: UIView {
   struct Body {
     let destination: OrbitCatalog.Destination
     let radius: Float
-    let globe: SCNNode
+    let globe: SCNNode?
+    var unidentifiedOpacity: Double?
     let orbit: SCNNode
     let label: RadarLabel
 
@@ -157,12 +158,12 @@ final class RadarView: UIView {
       let position = Self.vector(center - ship)
       systemExtent = max(
         systemExtent, simd_length(position) + body.radius * RadarArtwork.solarHaloRadius)
-      body.globe.simdPosition = position
+      body.globe?.simdPosition = position
       body.orbit.simdPosition = position
     }
 
-    let nearest = bodies.min {
-      simd_length($0.globe.simdPosition) - $0.radius < simd_length($1.globe.simdPosition)
+    let nearest = bodies.lazy.filter { $0.globe != nil }.min {
+      simd_length($0.orbit.simdPosition) - $0.radius < simd_length($1.orbit.simdPosition)
         - $1.radius
     }
     let height = Float(MapCamera.rocketSizeKilometers.height) / Float(Self.kilometersPerUnit)
@@ -170,8 +171,8 @@ final class RadarView: UIView {
     var focus = SIMD3<Float>.zero
     var outward = direction
     if let nearest {
-      let distance = simd_length(nearest.globe.simdPosition)
-      if distance > 0 { outward = -nearest.globe.simdPosition / distance }
+      let distance = simd_length(nearest.orbit.simdPosition)
+      if distance > 0 { outward = -nearest.orbit.simdPosition / distance }
       focus = outward * max(0, nearest.radius + height * 0.51 - distance)
     }
     let toSun = Self.vector((centers["The Sun"] ?? .zero) - ship)
@@ -286,7 +287,8 @@ final class RadarView: UIView {
 
     let unit = simd_normalize(SIMD3<Double>(axis))
     for body in bodies {
-      let center = SIMD3<Double>(body.globe.simdPosition) - SIMD3<Double>(focus)
+      guard let globe = body.globe else { continue }
+      let center = SIMD3<Double>(globe.simdPosition) - SIMD3<Double>(focus)
       let along = simd_dot(center, unit)
       guard along > 0 else { continue }
 
@@ -322,29 +324,48 @@ final class RadarView: UIView {
     }
   }
 
-  func rebuildBodies(contacts: Set<String>) {
-    for body in bodies {
-      body.globe.removeFromParentNode()
-      body.orbit.removeFromParentNode()
-      body.label.removeFromParentNode()
-    }
+  func rebuildBodies(contacts: Set<String>, unidentified: [String: Double]) {
+    var previous = Dictionary(uniqueKeysWithValues: bodies.map { ($0.destination.name, $0) })
+    var added = false
     bodies = OrbitCatalog.destinations.compactMap { destination in
-      guard contacts.contains(destination.name) else { return nil }
+      let name = destination.name
+      let identified = contacts.contains(name)
+      let opacity = unidentified[name]
+      guard identified || opacity != nil else { return nil }
+
+      if var body = previous[name], (body.globe != nil) == identified {
+        previous.removeValue(forKey: name)
+        body.unidentifiedOpacity = opacity
+        body.orbit.opacity = CGFloat(opacity ?? 1)
+        return body
+      }
+
+      added = true
       let radius = Float(destination.radius / Self.kilometersPerUnit)
-      let globe = RadarArtwork.body(destination)
-      globe.simdScale = SIMD3(repeating: radius)
+      let globe = identified ? RadarArtwork.body(destination) : nil
+      if let globe {
+        globe.simdScale = SIMD3(repeating: radius)
+        world.rootNode.addChildNode(globe)
+      }
+
       let orbit = SCNNode()
-      let label = RadarLabel(name: destination.name)
-      world.rootNode.addChildNode(globe)
+      orbit.opacity = CGFloat(opacity ?? 1)
+      let label = RadarLabel(name: identified ? destination.name : Radar.unidentifiedLabel)
       world.rootNode.addChildNode(label)
       world.rootNode.addChildNode(orbit)
       return Body(
-        destination: destination, radius: radius, globe: globe,
+        destination: destination, radius: radius, globe: globe, unidentifiedOpacity: opacity,
         orbit: orbit, label: label)
     }
 
-    if hasWarmedUp {
-      // A new day or a radar upgrade may introduce assets while the console is open.
+    for body in previous.values {
+      body.globe?.removeFromParentNode()
+      body.orbit.removeFromParentNode()
+      body.label.removeFromParentNode()
+    }
+
+    if added, hasWarmedUp {
+      // Radar contacts can introduce assets while the console is open.
       space.prepare([world], completionHandler: nil)
     }
   }

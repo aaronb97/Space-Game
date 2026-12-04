@@ -19,7 +19,6 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
   private var startingSpan: CGFloat = 1
   private var radarReturn: (span: CGFloat, start: TimeInterval)?
   private var radarBlend: CGFloat { radarView?.alpha ?? 0 }
-  private var mapNeedsRender = true
   private let trailLayer = OrbitTrailLayer()
   private let rocket = SKSpriteNode(imageNamed: "rocket.png")
   private var hasBlueRocket = false
@@ -36,6 +35,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
   private(set) var progress = GameProgress.load()
   var gameDate: Date { progress.gameDate() }
   private(set) var reachableBodies: Set<String> = []
+  private var unidentifiedBodies: [String: Double] = [:]
   private var orbitalTrails: [OrbitCatalog.Trail] = []
 
   var currentCargoOffer: DailyCargoOffer? { progress.availableCargoOffer(at: gameDate) }
@@ -102,7 +102,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
   override func didChangeSize(_ oldSize: CGSize) {
     super.didChangeSize(oldSize)
-    invalidateMapProjection()
+    trailLayer.invalidateProjection()
   }
 
   private func setupControls(in view: SKView) {
@@ -356,7 +356,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     guard radarBlend == 0, gesture.state == .began || gesture.state == .changed else { return }
     mapCamera.roll(by: -gesture.rotation)
     gesture.rotation = 0
-    invalidateMapProjection()
+    trailLayer.invalidateProjection()
   }
 
   @objc private func pinchScene(_ gesture: UIPinchGestureRecognizer) {
@@ -379,7 +379,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     radar.accessibilityViewIsModal = false
     view.addSubview(radar)
     radarView = radar
-    radar.rebuildBodies(contacts: reachableBodies)
+    radar.rebuildBodies(contacts: reachableBodies, unidentified: unidentifiedBodies)
   }
 
   private func setPinchSpan(_ span: CGFloat) {
@@ -449,11 +449,6 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
       pinching: scenePinch.state == .began || scenePinch.state == .changed)
   }
 
-  private func invalidateMapProjection() {
-    mapNeedsRender = true
-    trailLayer.invalidateProjection()
-  }
-
   override func update(_ currentTime: TimeInterval) {
     let elapsed = max(0, currentTime - (lastFrameTime ?? currentTime))
     lastFrameTime = currentTime
@@ -467,10 +462,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     if panel == .flight, !updateStatus { updateFlightCountdowns(at: now) }
     advanceRadarReturn()
     if radarBlend > 0 { updateRadarCamera(elapsed: elapsed) }
-    if mapNeedsRender, radarBlend < 1 {
-      mapNeedsRender = false
-      renderMap()
-    }
+    if radarBlend < 1 { renderMap() }
   }
 
   func resume() {
@@ -484,8 +476,8 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
   private func refresh(at now: Date, updateStatus: Bool, animationDuration: TimeInterval = 0) {
     let arrived = progress.advance(to: now)
+    centers = OrbitCatalog.positions(at: now)
     if updateStatus || arrived {
-      centers = OrbitCatalog.positions(at: now)
       orbitalMotion = OrbitCatalog.orbitalMotion(at: now)
     }
 
@@ -493,8 +485,6 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
       updateStatus && progress.observeCargoDay(OrbitCatalog.day(containing: now))
     let cargoExpired = updateStatus && progress.expireCargo(at: now)
 
-    let previousPosition = shipPosition
-    let previousHeading = shipHeading
     if let flight = progress.flight, let pose = flight.pose(at: now, centers: centers) {
       (shipPosition, shipHeading) = pose
       if shipHeading.vector != .zero && animationDuration > 0 && radarBlend < 1 {
@@ -506,12 +496,6 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
       let direction = progress.dockDirection
       shipPosition = center + direction * planet.radius
       shipHeading = direction
-    }
-
-    if updateStatus || previousPosition.vector != shipPosition.vector
-      || previousHeading.vector != shipHeading.vector || arrived
-    {
-      mapNeedsRender = true
     }
 
     if arrived || cargoDayChanged || cargoExpired { progress.save() }
@@ -561,19 +545,30 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
   @discardableResult
   private func refreshRadar(at date: Date) -> Bool {
-    let reachable = radarContacts(at: progress.level(.radar))
+    let reachable = Radar.reachable(
+      level: progress.level(.radar), from: shipPosition, system: progress.departureSystem,
+      centers: centers)
+    let unidentified = Radar.unidentifiedContacts(
+      beyond: reachable, from: shipPosition, centers: centers)
     let changed = reachable != reachableBodies
-    reachableBodies = reachable
-    if changed { radarView?.rebuildBodies(contacts: reachable) }
-    orbitalTrails = OrbitCatalog.trails(at: date, centers: centers, contacts: reachable)
-    trailLayer.setTrails(orbitalTrails)
+    if changed || unidentified != unidentifiedBodies {
+      reachableBodies = reachable
+      unidentifiedBodies = unidentified
+      for label in labels {
+        let name = label.planet.destination.name
+        let opacity = unidentified[name]
+        label.text = opacity == nil ? name : Radar.unidentifiedLabel
+        label.alpha = CGFloat(opacity ?? 1)
+      }
+
+      radarView?.rebuildBodies(contacts: reachable, unidentified: unidentified)
+    }
+
+    orbitalTrails = OrbitCatalog.trails(
+      at: date, centers: centers, contacts: reachable.union(unidentified.keys))
+    trailLayer.setTrails(orbitalTrails, unidentified: unidentified)
     radarTrailsNeedUpdate = true
     return changed
-  }
-
-  private func radarContacts(at level: Int) -> Set<String> {
-    Radar.reachable(
-      level: level, from: shipPosition, system: progress.departureSystem, centers: centers)
   }
 
   func distance(to planet: Planet) -> Double {
@@ -701,26 +696,29 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     let projection = mapCamera.projection
     let viewport = CGRect(
       x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height)
-    trailLayer.render(using: projection, around: shipPosition, in: viewport)
+    trailLayer.render(using: projection, centers: centers, around: shipPosition, in: viewport)
 
     rocket.zRotation = mapRocketRotation
 
     var visibleBodies: [(planet: Planet, depth: Double)] = []
     var visibleLabels: [(label: PlanetLabel, bounds: CGRect)] = []
+    var unidentifiedLabels: [(label: PlanetLabel, bounds: CGRect)] = []
     for label in labels {
       let planet = label.planet
-      guard reachableBodies.contains(planet.destination.name),
-        let center = centers[planet.destination.name]
+      let name = planet.destination.name
+      let identified = reachableBodies.contains(name)
+      guard identified || unidentifiedBodies[name] != nil, let center = centers[name]
       else {
         planet.isHidden = true
         label.isHidden = true
         continue
       }
       let projected = projection.project(center - shipPosition)
-      let radius = max(0.75, planet.radius / projection.zoom)
+      let radius = identified ? max(0.75, planet.radius / projection.zoom) : 0
       let visibleRadius = radius * planet.visibleRadiusMultiplier
-      if viewport.insetBy(dx: -visibleRadius, dy: -visibleRadius).contains(
-        CGPoint(x: projected.x, y: projected.y))
+      if identified,
+        viewport.insetBy(dx: -visibleRadius, dy: -visibleRadius).contains(
+          CGPoint(x: projected.x, y: projected.y))
       {
         planet.position = CGPoint(x: projected.x, y: projected.y)
         planet.setScale(radius / planet.radius)
@@ -734,7 +732,11 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
       let bounds = label.localBounds.offsetBy(dx: labelPoint.x, dy: labelPoint.y)
       if viewport.intersects(bounds) {
         label.position = labelPoint
-        visibleLabels.append((label, bounds))
+        if identified {
+          visibleLabels.append((label, bounds))
+        } else {
+          unidentifiedLabels.append((label, bounds))
+        }
       } else {
         label.isHidden = true
       }
@@ -750,6 +752,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     {
       visibleLabels.insert(visibleLabels.remove(at: index), at: 0)
     }
+    visibleLabels.append(contentsOf: unidentifiedLabels.sorted { $0.label.alpha > $1.label.alpha })
     var occupied: [CGRect] = []
     for (label, bounds) in visibleLabels {
       let overlaps = occupied.contains { $0.intersects(bounds) }
@@ -902,7 +905,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
       progress.save()
       mapCamera = MapCamera()
       lastFrameTime = nil
-      invalidateMapProjection()
+      trailLayer.invalidateProjection()
       for tile in starfields { tile.removeFromParent() }
       starfields.removeAll()
       createStarfield()

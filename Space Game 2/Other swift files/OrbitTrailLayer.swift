@@ -1,6 +1,42 @@
 import SpriteKit
 
 final class OrbitTrailLayer: SKNode {
+  private var trails: [OrbitCatalog.Trail] = []
+  private var layers: [ProjectedOrbitTrail] = []
+
+  func setTrails(_ trails: [OrbitCatalog.Trail], unidentified: [String: Double]) {
+    self.trails = trails
+    while layers.count < trails.count {
+      let layer = ProjectedOrbitTrail()
+      addChild(layer)
+      layers.append(layer)
+    }
+
+    for (trail, layer) in zip(trails, layers) {
+      layer.alpha = CGFloat(unidentified[trail.destination.name] ?? 1)
+      layer.isHidden = false
+    }
+    for layer in layers.dropFirst(trails.count) { layer.isHidden = true }
+
+    invalidateProjection()
+  }
+
+  func invalidateProjection() {
+    for layer in layers { layer.projectedHead = nil }
+  }
+
+  func render(
+    using projection: MapProjection, centers: [String: SpacePoint], around ship: SpacePoint,
+    in viewport: CGRect
+  ) {
+    for (trail, layer) in zip(trails, layers) {
+      guard let center = centers[trail.destination.name] else { continue }
+      layer.render(trail, using: projection, relativeCenter: center - ship, in: viewport)
+    }
+  }
+}
+
+private final class ProjectedOrbitTrail: SKNode {
   private struct Segment {
     let start: CGPoint
     let end: CGPoint
@@ -10,46 +46,35 @@ final class OrbitTrailLayer: SKNode {
 
   private let overscan: CGFloat = 96
   private let maximumFadeSteps = 16
-  private var anchor: SpacePoint?
-  private var trails: [OrbitCatalog.Trail] = []
   private var nodes: [SKShapeNode] = []
+  var projectedHead: CGPoint?
 
-  func setTrails(_ trails: [OrbitCatalog.Trail]) {
-    self.trails = trails
-    invalidateProjection()
-  }
-
-  func invalidateProjection() {
-    anchor = nil
-  }
-
-  func render(using projection: MapProjection, around ship: SpacePoint, in viewport: CGRect) {
-    if let anchor {
-      let offset = projection.project(anchor - ship)
+  func render(
+    _ trail: OrbitCatalog.Trail, using projection: MapProjection, relativeCenter: SpacePoint,
+    in viewport: CGRect
+  ) {
+    let head = projection.project(relativeCenter)
+    let headPoint = CGPoint(x: head.x, y: head.y)
+    if let projectedHead {
+      let offset = CGPoint(x: headPoint.x - projectedHead.x, y: headPoint.y - projectedHead.y)
       if max(abs(offset.x), abs(offset.y)) < overscan / 2 {
-        // Translation alone can reuse the clipped paths while the ship is moving.
-        position = CGPoint(x: offset.x, y: offset.y)
+        // Move the cached strokes with the live body until the clipped path needs rebuilding.
+        position = offset
         return
       }
     }
 
-    anchor = ship
+    projectedHead = headPoint
     position = .zero
     let clipRect = viewport.insetBy(dx: -overscan, dy: -overscan)
+    let extent = trail.extent / projection.zoom
     var visibleCount = 0
-    for trail in trails {
-      let extent = trail.extent / projection.zoom
-      let head = projection.project(trail.points[0] - ship)
-      let headPoint = CGPoint(x: head.x, y: head.y)
-      guard extent >= 6, clipRect.insetBy(dx: -extent, dy: -extent).contains(headPoint) else {
-        continue
-      }
-
+    if extent >= 6, clipRect.insetBy(dx: -extent, dy: -extent).contains(headPoint) {
       var segments: [Segment] = []
       var previous = headPoint
       var fullLength: CGFloat = 0
       for sample in trail.points.dropFirst() {
-        let projected = projection.project(sample - ship)
+        let projected = head + projection.project(sample - trail.points[0])
         let point = CGPoint(x: projected.x, y: projected.y)
         let length = hypot(point.x - previous.x, point.y - previous.y)
         if let (start, end, fractions) = Self.clipSegment(from: previous, to: point, in: clipRect) {
@@ -62,7 +87,6 @@ final class OrbitTrailLayer: SKNode {
         fullLength += length
         previous = point
       }
-      guard !segments.isEmpty else { continue }
       appendStrokes(
         for: segments, fullLength: fullLength, color: SKColor(trail.destination.color),
         startingAt: &visibleCount)
