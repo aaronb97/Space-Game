@@ -11,7 +11,14 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
   private let arrivalNotification = "Landed"
   private let legacyArrivalNotification = "Landed.Dev"
   private var mapCamera = MapCamera()
-  private var cameraReturn: (camera: MapCamera, beganAt: TimeInterval)?
+  private var radarView: RadarView?
+  private let scenePinch = UIPinchGestureRecognizer()
+  // Finger separation relative to the 2D view. Half the span is the fully 3D view.
+  private static let radarSpan: CGFloat = 0.5
+  private var pinchSpan: CGFloat = 1
+  private var startingSpan: CGFloat = 1
+  private var radarReturn: (span: CGFloat, start: TimeInterval)?
+  private var radarBlend: CGFloat { radarView?.alpha ?? 0 }
   private var mapNeedsRender = true
   private let trailLayer = OrbitTrailLayer()
   private let rocket = SKSpriteNode(imageNamed: "rocket.png")
@@ -19,7 +26,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
   private var labels: [PlanetLabel] = []
   private var starfields: [SKSpriteNode] = []
   private let texturedPlanets = [
-    "Earth", "The Moon", "Mars", "The Sun", "Mercury", "Uranus",
+    "Earth", "The Moon", "Mars", "Mercury", "Uranus",
     "Neptune", "Saturn", "Jupiter",
   ]
   private var lastRefresh: TimeInterval = 0
@@ -48,8 +55,19 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
   private let flightTap = UITapGestureRecognizer()
   private let cargoBackgroundTap = UITapGestureRecognizer()
   private let cancelButton = UIButton(type: .system)
-  let goButton = UIButton(type: .system)
-  var planetSelection: Planet?
+  private let goButton = UIButton(type: .system)
+  #if DEBUG
+    private let warpButton = UIButton(type: .system)
+    private var warpTop: NSLayoutConstraint!
+  #endif
+  private var courseActionButtons: [UIButton] {
+    #if DEBUG
+      [goButton, warpButton]
+    #else
+      [goButton]
+    #endif
+  }
+  private var planetSelection: Planet?
   private var panel = Panel.flight
 
   override func didMove(to view: SKView) {
@@ -58,7 +76,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     trailLayer.zPosition = -1
     addChild(trailLayer)
 
-    rocket.size = CGSize(width: 20, height: 40)
+    rocket.size = MapCamera.rocketSizeKilometers
     rocket.zPosition = 101
     addChild(rocket)
     updateRocketAppearance()
@@ -80,6 +98,9 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     createStarfield()
     setupControls(in: view)
     refresh(at: gameDate, updateStatus: true)
+    installRadar(in: view)
+    updateRadarCamera(elapsed: 0)
+    radarView?.warmUp()
     scheduleFlightNotifications()
   }
 
@@ -111,7 +132,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
     setACourseButton.setTitle("Set a Course", for: .normal)
     cancelButton.setTitle("Cancel", for: .normal)
-    for button in [setACourseButton, goButton, cancelButton] {
+    for button in [setACourseButton, cancelButton] + courseActionButtons {
       button.translatesAutoresizingMaskIntoConstraints = false
       button.setTitleColor(.white, for: .normal)
       button.backgroundColor = UIColor.black.withAlphaComponent(0.65)
@@ -148,17 +169,23 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
       cancelButton.heightAnchor.constraint(equalToConstant: 36),
     ])
 
-    let drag = UIPanGestureRecognizer(target: self, action: #selector(dragCamera))
-    drag.maximumNumberOfTouches = 1
-    let doubleTap = UITapGestureRecognizer(target: self, action: #selector(returnCamera))
-    doubleTap.numberOfTapsRequired = 2
-    for gesture in [
-      drag, doubleTap, UIPinchGestureRecognizer(target: self, action: #selector(pinch)),
-      UIRotationGestureRecognizer(target: self, action: #selector(rotate)),
-    ] {
-      gesture.delegate = self
-      view.addGestureRecognizer(gesture)
-    }
+    #if DEBUG
+      warpTop = warpButton.topAnchor.constraint(equalTo: consoleView.bottomAnchor)
+      NSLayoutConstraint.activate([
+        warpTop,
+        warpButton.centerXAnchor.constraint(equalTo: goButton.centerXAnchor),
+        warpButton.widthAnchor.constraint(equalTo: goButton.widthAnchor),
+        warpButton.heightAnchor.constraint(equalTo: goButton.heightAnchor),
+      ])
+    #endif
+
+    scenePinch.addTarget(self, action: #selector(pinchScene))
+    scenePinch.delegate = self
+    view.addGestureRecognizer(scenePinch)
+
+    let rotation = UIRotationGestureRecognizer(target: self, action: #selector(rotate))
+    rotation.delegate = self
+    view.addGestureRecognizer(rotation)
     showPanel(.flight)
   }
 
@@ -194,8 +221,24 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     case cancelButton:
       openFlight()
     default:
-      break
+      #if DEBUG
+        if button === warpButton { warpToSelection() }
+      #else
+        break
+      #endif
     }
+  }
+
+  func setCourseSelection(_ planet: Planet?, canTravel: Bool = false) {
+    planetSelection = planet
+    let name = planet?.destination.name
+    goButton.setTitle(name.map { "Go to \($0)" }, for: .normal)
+    goButton.isHidden = !canTravel
+    #if DEBUG
+      warpButton.setTitle(name.map { "Warp to \($0)" }, for: .normal)
+      warpButton.isHidden = planet == nil || planet === currentPlanet
+      warpTop.constant = canTravel ? 60 : 12
+    #endif
   }
 
   @objc private func tapFlightPanel() {
@@ -209,7 +252,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
   @discardableResult
   func openCourse() -> Bool {
-    guard panel == .flight, !mapCamera.isZoomedOut else { return false }
+    guard panel == .flight, radarBlend == 0 else { return false }
     refresh(at: gameDate, updateStatus: true)
     showPanel(.course)
     return true
@@ -224,11 +267,10 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     view.layoutIfNeeded()
     let previous = panel
     panel = newPanel
-    goButton.isHidden = true
+    setCourseSelection(nil)
     cancelButton.isHidden = panel != .course
     updateCourseControls(at: gameDate)
     consoleView.show(panel)
-    if panel != .course { planetSelection = nil }
     switch panel {
     case .flight: break
     case .course: consoleView.reloadDestinations(preserveSelection: false)
@@ -242,6 +284,9 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     case .course:
       consoleHeight.constant = min(375, view.bounds.height * 0.54)
       consoleBottom.constant = -125
+      #if DEBUG
+        consoleBottom.constant -= 48  // Reserve the second destination action above Cancel.
+      #endif
     case .cargo, .upgrades:
       consoleHeight.constant = min(620, view.bounds.height * 0.77)
       consoleBottom.constant = -25
@@ -259,27 +304,25 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
   private func updateCourseControls(at now: Date) {
     let showingFlight = panel == .flight
-    consoleView.isHidden = showingFlight && mapCamera.isZoomedOut
     let flying = progress.flight != nil
     setACourseButton.isHidden =
-      !showingFlight || mapCamera.isZoomedOut || (flying && !progress.canCollect(at: now))
+      !showingFlight || (flying && !progress.canCollect(at: now))
     setACourseButton.setTitle(flying ? "Collect Brick" : "Set a Course", for: .normal)
   }
 
   func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+    if gestureRecognizer === scenePinch { return radarReturn == nil }
+    guard radarBlend == 0 else { return false }
     if gestureRecognizer === cargoBackgroundTap {
       return panel == .cargo && consoleView.cargoView.selection != .inventory
     }
-    guard panel == .flight else { return false }
-    if gestureRecognizer === flightTap { return true }
-    if gestureRecognizer is UIPanGestureRecognizer { return mapCamera.isZoomedOut }
-    if gestureRecognizer is UITapGestureRecognizer { return mapCamera.zoom > MapCamera.defaultZoom }
-    return true
+    return panel == .flight
   }
 
   func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch)
     -> Bool
   {
+    if gestureRecognizer === scenePinch { return true }
     guard let touchedView = touch.view else { return false }
     if gestureRecognizer === cargoBackgroundTap {
       guard panel == .cargo else { return false }
@@ -300,8 +343,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
       return true
     }
     if touchedView.isDescendant(of: consoleView) {
-      return gestureRecognizer is UIPinchGestureRecognizer
-        || gestureRecognizer is UIRotationGestureRecognizer
+      return gestureRecognizer is UIRotationGestureRecognizer
     }
     return !touchedView.isDescendant(of: setACourseButton)
   }
@@ -310,49 +352,100 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     _ gestureRecognizer: UIGestureRecognizer,
     shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
   ) -> Bool {
-    !(gestureRecognizer is UITapGestureRecognizer
-      || otherGestureRecognizer is UITapGestureRecognizer)
-  }
-
-  @objc private func pinch(_ gesture: UIPinchGestureRecognizer) {
-    guard gesture.state == .began || gesture.state == .changed else { return }
-    cameraReturn = nil
-    let previousZoom = mapCamera.zoom
-    mapCamera.pinch(by: gesture.scale)
-    gesture.scale = 1
-    guard previousZoom != mapCamera.zoom else { return }
-    cameraChanged(fromZoom: previousZoom)
+    (gestureRecognizer === scenePinch && otherGestureRecognizer is UIRotationGestureRecognizer)
+      || (otherGestureRecognizer === scenePinch && gestureRecognizer is UIRotationGestureRecognizer)
   }
 
   @objc private func rotate(_ gesture: UIRotationGestureRecognizer) {
-    guard gesture.state == .began || gesture.state == .changed else { return }
-    cameraReturn = nil
+    guard radarBlend == 0, gesture.state == .began || gesture.state == .changed else { return }
     mapCamera.roll(by: -gesture.rotation)
     gesture.rotation = 0
     invalidateMapProjection()
   }
 
-  @objc private func dragCamera(_ gesture: UIPanGestureRecognizer) {
-    guard gesture.state == .began || gesture.state == .changed,
-      gesture.numberOfTouches == 1, mapCamera.isZoomedOut
-    else { return }
-    cameraReturn = nil
-    mapCamera.drag(by: gesture.translation(in: view))
-    gesture.setTranslation(.zero, in: view)
-    invalidateMapProjection()
-  }
-
-  @objc private func returnCamera() {
-    guard mapCamera.zoom > MapCamera.defaultZoom, let lastFrameTime else { return }
-    cameraReturn = (mapCamera, lastFrameTime)
-  }
-
-  private func cameraChanged(fromZoom previousZoom: Double) {
-    if (previousZoom > MapCamera.overviewZoom) != mapCamera.isZoomedOut {
-      updateCourseControls(at: gameDate)
-      for tile in starfields { tile.isHidden = mapCamera.isZoomedOut }
+  @objc private func pinchScene(_ gesture: UIPinchGestureRecognizer) {
+    if gesture.state == .began { startingSpan = pinchSpan }
+    switch gesture.state {
+    case .began, .changed, .ended:
+      setPinchSpan(startingSpan * gesture.scale)
+    default:
+      break
     }
-    invalidateMapProjection()
+  }
+
+  private func installRadar(in view: SKView) {
+    let radar = RadarView(
+      frame: view.bounds,
+      onResetZoom: { [weak self] in self?.setPinchSpan(Self.radarSpan) },
+      onReturn: { [weak self] in self?.closeRadar() })
+    radar.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    radar.alpha = 0
+    radar.accessibilityViewIsModal = false
+    view.addSubview(radar)
+    radarView = radar
+    radar.rebuildBodies(centers: centers, trails: orbitalTrails, contacts: reachableBodies)
+  }
+
+  private func setPinchSpan(_ span: CGFloat) {
+    guard let radarView else { return }
+    pinchSpan = min(1, max(Self.radarSpan / radarView.maximumZoomFactor, span))
+    let blend = min(1, (1 - pinchSpan) / (1 - Self.radarSpan))
+    guard blend != radarBlend else { return }
+
+    let showingRadar = blend > 0
+    if showingRadar != (radarBlend > 0) {
+      radarView.resetCamera()
+      radarView.isUserInteractionEnabled = showingRadar
+      radarView.accessibilityViewIsModal = showingRadar
+      let controls: [UIView] = [consoleView, setACourseButton, cancelButton] + courseActionButtons
+      for control in controls {
+        control.isUserInteractionEnabled = !showingRadar
+        control.accessibilityElementsHidden = showingRadar
+      }
+    }
+
+    if !showingRadar || radarBlend == 0 || radarBlend == 1 {
+      updateRadarCamera(elapsed: 0)
+    }
+
+    // The opaque 3D image sits above both SpriteKit and the console. One alpha
+    // gives each scene exactly half the composite at the midpoint.
+    radarView.alpha = blend
+    if blend == 1, panel != .flight { showPanel(.flight) }
+  }
+
+  private func closeRadar() {
+    guard radarReturn == nil, radarBlend > 0 else { return }
+    radarView?.isUserInteractionEnabled = false
+    radarReturn = (pinchSpan, CACurrentMediaTime())
+  }
+
+  private func advanceRadarReturn() {
+    guard let radarReturn else { return }
+    let t = min(1, (CACurrentMediaTime() - radarReturn.start) / 0.42)
+    let progress = t * t * (3 - 2 * t)
+    setPinchSpan(pow(radarReturn.span, 1 - progress))
+    if t == 1 {
+      self.radarReturn = nil
+      if panel != .flight { showPanel(.flight) }
+    }
+  }
+
+  private func updateRadarCamera(elapsed: TimeInterval) {
+    guard let radarView else { return }
+    let boost: Float =
+      boostTickerStartedAt.map { start in
+        let t = min(1, max(0, (CACurrentMediaTime() - start) / BoostTickerTiming.duration))
+        return Float(sin(.pi * t))
+      } ?? 0
+    radarView.update(
+      centers: centers, ship: shipPosition, heading: shipHeading,
+      docked: currentPlanet?.destination.name,
+      departure: progress.flight?.departure, destination: progress.flight?.destination,
+      mapHeading: Float(mapRocketRotation + .pi / 2), blending: pinchSpan > Self.radarSpan,
+      blue: hasBlueRocket, boost: boost, elapsed: elapsed,
+      zoomFactor: Float(max(1, Self.radarSpan / pinchSpan)),
+      pinching: scenePinch.state == .began || scenePinch.state == .changed)
   }
 
   private func invalidateMapProjection() {
@@ -368,17 +461,12 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     if updateStatus {
       lastRefresh = currentTime
     }
-    if let cameraReturn {
-      let progress = min(1, max(0, (currentTime - cameraReturn.beganAt) / 0.45))
-      let previousZoom = mapCamera.zoom
-      mapCamera = cameraReturn.camera.returningToDefault(progress: progress)
-      if progress == 1 { self.cameraReturn = nil }
-      cameraChanged(fromZoom: previousZoom)
-    }
     let now = gameDate
     refresh(at: now, updateStatus: updateStatus, animationDuration: elapsed)
     if panel == .flight, !updateStatus { updateFlightCountdowns(at: now) }
-    if mapNeedsRender {
+    advanceRadarReturn()
+    if radarBlend > 0 { updateRadarCamera(elapsed: elapsed) }
+    if mapNeedsRender, radarBlend < 1 {
       mapNeedsRender = false
       renderMap()
     }
@@ -406,7 +494,6 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
       }
     }
 
-    let wasFlying = progress.flight != nil
     let arrived = progress.advance(to: now, centers: centers)
     let cargoDayChanged =
       (updateStatus || changedDay)
@@ -426,10 +513,10 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
       let surface = center - heading * min(distance, destination.radius)
       shipPosition = origin + (surface - origin) * flight.fraction(at: now)
       shipHeading = heading
-      if distance > 0 && animationDuration > 0 && !mapCamera.isZoomedOut {
+      if distance > 0 && animationDuration > 0 && radarBlend < 1 {
         moveStarfield(speed: flight.speed, elapsed: animationDuration)
       }
-    } else if changedDay || wasFlying, let planet = currentPlanet,
+    } else if let planet = currentPlanet,
       let center = centers[progress.dockedAt]
     {
       let direction = progress.dockDirection
@@ -444,11 +531,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     }
 
     if arrived || cargoDayChanged || cargoExpired { progress.save() }
-    if arrived {
-      scheduleFlightNotifications()
-      updateRocketAppearance()
-      consoleView.setNotification("You have landed on \(progress.dockedAt)")
-    }
+    if arrived { reportArrival() }
     if updateStatus || changedDay || arrived {
       let radarChanged = refreshRadar(rebuildTrails: changedDay)
       if panel == .course {
@@ -481,6 +564,12 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     }
   }
 
+  private func reportArrival() {
+    scheduleFlightNotifications()
+    updateRocketAppearance()
+    consoleView.setNotification("You have landed on \(progress.dockedAt)")
+  }
+
   private func updateCargoBadge(at now: Date) {
     let count = progress.cargo.lazy.filter { self.progress.canDeliver($0, at: now) }.count
     consoleView.setDeliverableCargoCount(count)
@@ -492,7 +581,9 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     let changed = reachable != reachableBodies
     reachableBodies = reachable
     if changed || rebuildTrails {
-      trailLayer.setTrails(orbitalTrails.filter { reachable.contains($0.destination.name) })
+      let trails = orbitalTrails.filter { reachable.contains($0.destination.name) }
+      trailLayer.setTrails(trails)
+      radarView?.rebuildBodies(centers: centers, trails: trails, contacts: reachable)
       mapNeedsRender = true
     }
     return changed
@@ -618,19 +709,19 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
       after: flight.arrivesAt.timeIntervalSince(now))
   }
 
+  private var mapRocketRotation: CGFloat {
+    let heading = mapCamera.projection.direction(shipHeading)
+    guard hypot(heading.x, heading.y) > 1e-8 else { return rocket.zRotation }
+    return atan2(heading.y, heading.x) - .pi / 2
+  }
+
   private func renderMap() {
     let projection = mapCamera.projection
     let viewport = CGRect(
       x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height)
     trailLayer.render(using: projection, around: shipPosition, in: viewport)
 
-    let heading = projection.direction(shipHeading)
-    if hypot(heading.x, heading.y) > 1e-8 {
-      rocket.zRotation = atan2(heading.y, heading.x) - .pi / 2
-    }
-    let rocketScale = max(0.25, 1 / projection.zoom)
-    rocket.size = CGSize(width: 20 * rocketScale, height: 40 * rocketScale)
-    rocket.alpha = 1 - 0.5 * min(1, max(0, (projection.zoom - 4) / 26))
+    rocket.zRotation = mapRocketRotation
 
     var visibleBodies: [(planet: Planet, depth: Double)] = []
     var visibleLabels: [(label: PlanetLabel, bounds: CGRect)] = []
@@ -645,7 +736,8 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
       }
       let projected = projection.project(center - shipPosition)
       let radius = max(0.75, planet.radius / projection.zoom)
-      if viewport.insetBy(dx: -radius, dy: -radius).contains(
+      let visibleRadius = radius * planet.visibleRadiusMultiplier
+      if viewport.insetBy(dx: -visibleRadius, dy: -visibleRadius).contains(
         CGPoint(x: projected.x, y: projected.y))
       {
         planet.position = CGPoint(x: projected.x, y: projected.y)
@@ -742,18 +834,66 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         if self.panel == .cargo { self.refreshCargo() }
         self.consoleView.setNotification("Added \(amount) space money")
       }
+      let speed = UIAction(title: "Double speed") { [weak self] _ in
+        self?.doubleFlightSpeed()
+      }
+      let hour = UIAction(title: "Advance by one hour") { [weak self] _ in
+        self?.advanceDebugClock(byOneDay: false)
+      }
       let day = UIAction(title: "Advance one day") { [weak self] _ in
-        guard let self else { return }
-        let realDate = Date()
-        self.progress.advanceDebugDay(from: realDate)
-        self.progress.save()
-        self.refresh(at: self.progress.gameDate(at: realDate), updateStatus: true)
-        self.scheduleFlightNotifications()
+        self?.advanceDebugClock(byOneDay: true)
       }
       let reset = UIAction(title: "Reset game", attributes: .destructive) { [weak self] _ in
         self?.confirmGameReset()
       }
-      return UIMenu(title: "Dev Menu", children: [money, day, reset])
+      return UIMenu(title: "Dev Menu", children: [money, speed, hour, day, reset])
+    }
+
+    private func doubleFlightSpeed() {
+      let now = gameDate
+      refresh(at: now, updateStatus: true)
+      guard let previous = progress.flight, progress.doubleDebugSpeed(at: now) else {
+        if panel == .flight { consoleView.setNotification("Set a course before doubling speed") }
+        return
+      }
+
+      progress.save()
+      scheduleFlightNotifications()
+      if panel == .course { consoleView.refreshSelectedPlanet() }
+      if panel == .flight {
+        consoleView.setNotification("Speed doubled")
+        updateConsole(at: now, boostedFrom: previous)
+      } else {
+        updateConsole(at: now)
+      }
+    }
+
+    private func advanceDebugClock(byOneDay: Bool) {
+      let realDate = Date()
+      if byOneDay {
+        progress.advanceDebugDay(from: realDate)
+      } else {
+        progress.advanceDebugHour()
+      }
+
+      boostTickerStartedAt = nil
+      progress.save()
+      refresh(at: progress.gameDate(at: realDate), updateStatus: true)
+      scheduleFlightNotifications()
+    }
+
+    private func warpToSelection() {
+      guard panel == .course, let selected = planetSelection else { return }
+      let now = gameDate
+      refresh(at: now, updateStatus: true)
+      guard planetSelection === selected, reachableBodies.contains(selected.destination.name),
+        progress.warp(to: selected.destination, from: shipPosition, centers: centers, at: now)
+      else { return }
+
+      progress.save()
+      showPanel(.flight)
+      refresh(at: now, updateStatus: true)
+      reportArrival()
     }
 
     private func confirmGameReset() {
@@ -774,7 +914,6 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
       progress = GameProgress()
       progress.save()
       mapCamera = MapCamera()
-      cameraReturn = nil
       lastFrameTime = nil
       day = nil
       invalidateMapProjection()
@@ -929,9 +1068,9 @@ extension GameScene {
       progress.save()
       updateCourseControls(at: now)
       switch result {
-      case .loaded(let id):
+      case .loaded:
         cargoImpact.impactOccurred()
-        editCargo(.stored(id, draft.rotation))
+        deselectCargo()
       case .exploded(let destroyedCount):
         let neighbors = destroyedCount == 1 ? "neighboring brick" : "neighboring bricks"
         let damage = destroyedCount > 0 ? " It destroyed \(destroyedCount) \(neighbors)." : ""

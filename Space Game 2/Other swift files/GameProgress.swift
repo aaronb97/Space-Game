@@ -13,7 +13,19 @@ struct Flight: Codable {
   var speed: Double
   let departureSystem: String
 
-  var boostAvailableAt: Date { startedAt.addingTimeInterval(Self.boostCooldown) }
+  #if DEBUG
+    private(set) var debugBoostCooldownStart: Date?
+  #endif
+
+  var boostCooldownStart: Date {
+    #if DEBUG
+      return debugBoostCooldownStart ?? startedAt
+    #else
+      return startedAt
+    #endif
+  }
+
+  var boostAvailableAt: Date { boostCooldownStart.addingTimeInterval(Self.boostCooldown) }
 
   func fraction(at date: Date) -> Double {
     let duration = arrivesAt.timeIntervalSince(startedAt)
@@ -35,7 +47,18 @@ struct Flight: Codable {
     startedAt = date
     arrivesAt = date.addingTimeInterval(remaining / multiplier)
     speed *= multiplier
+    #if DEBUG
+      debugBoostCooldownStart = nil
+    #endif
   }
+
+  #if DEBUG
+    mutating func doubleDebugSpeed(at date: Date) {
+      let cooldownStart = boostCooldownStart
+      boost(at: date, multiplier: 2)
+      debugBoostCooldownStart = cooldownStart
+    }
+  #endif
 }
 
 enum ShipUpgrade: String, CaseIterable, Codable {
@@ -201,6 +224,28 @@ struct GameProgress: Codable {
       else { return }
       debugClockOffset = tomorrow.timeIntervalSince(realDate)
     }
+
+    mutating func advanceDebugHour() {
+      debugClockOffset = (debugClockOffset ?? 0) + 3_600
+    }
+
+    mutating func doubleDebugSpeed(at date: Date) -> Bool {
+      guard let flight, flight.startedAt <= date, date < flight.arrivesAt else { return false }
+      self.flight?.doubleDebugSpeed(at: date)
+      return true
+    }
+
+    mutating func warp(
+      to destination: OrbitCatalog.Destination, from position: SpacePoint,
+      centers: [String: SpacePoint], at date: Date
+    ) -> Bool {
+      guard flight != nil || dockedAt != destination.name, canLand(on: destination),
+        let center = centers[destination.name]
+      else { return false }
+
+      land(at: destination.name, approachFrom: position - center, date: date)
+      return true
+    }
   #endif
 
   func gameDate(at realDate: Date = Date()) -> Date {
@@ -286,14 +331,21 @@ struct GameProgress: Codable {
     guard let flight, date >= flight.arrivesAt, let center = centers[flight.destination] else {
       return false
     }
-    let difference = flight.origin(relativeTo: centers) - center
+    land(
+      at: flight.destination, approachFrom: flight.origin(relativeTo: centers) - center,
+      date: flight.arrivesAt)
+    return true
+  }
+
+  private mutating func land(
+    at destination: String, approachFrom difference: SpacePoint, date: Date
+  ) {
     let magnitude = difference.length
     dockDirection = magnitude > 0 ? difference / magnitude : SpacePoint(0, 1, 0)
-    dockedAt = flight.destination
+    dockedAt = destination
     visited.insert(dockedAt)
-    self.flight = nil
-    markBoostDay(OrbitCatalog.day(containing: flight.arrivesAt))
-    return true
+    flight = nil
+    markBoostDay(OrbitCatalog.day(containing: date))
   }
 
   // The balance simulator passes nil to compare the historical calendar-day rule.
@@ -301,10 +353,11 @@ struct GameProgress: Codable {
     at date: Date, in timeZone: TimeZone = .autoupdatingCurrent,
     cooldown: TimeInterval? = Flight.boostCooldown
   ) -> Bool {
-    guard let flight, flight.startedAt <= date, date < flight.arrivesAt else { return false }
+    guard let flight, flight.boostCooldownStart <= date, date < flight.arrivesAt else {
+      return false
+    }
     if let cooldown {
-      // Setting a course and collecting a boost both reset startedAt.
-      return date.timeIntervalSince(flight.startedAt) >= cooldown
+      return date.timeIntervalSince(flight.boostCooldownStart) >= cooldown
     }
     return OrbitCatalog.day(containing: date, in: timeZone) > (boostUsedThrough ?? Int.min)
   }

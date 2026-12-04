@@ -178,8 +178,7 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
     let row = picker.selectedRow(inComponent: 0)
     guard rows.indices.contains(row) else {
       infoLabel.text = nil
-      gameScene.planetSelection = nil
-      gameScene.goButton.isHidden = true
+      gameScene.setCourseSelection(nil)
       return
     }
     let planet = rows[row]
@@ -188,8 +187,7 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
     let distanceText = "Distance: \(formatDistance(distance))"
     guard gameScene.reachableBodies.contains(name) else {
       infoLabel.text = "\(distanceText)\nOutside radar range"
-      gameScene.planetSelection = nil
-      gameScene.goButton.isHidden = true
+      gameScene.setCourseSelection(nil)
       return
     }
     var details = [distanceText, planet.destination.type]
@@ -216,10 +214,7 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
       if gameScene.progress.visited.contains(name) { details.append("Previously visited") }
     }
     infoLabel.text = details.joined(separator: "\n")
-    let canTravel = course != nil
-    gameScene.planetSelection = canTravel ? planet : nil
-    gameScene.goButton.setTitle("Go to \(name)", for: .normal)
-    gameScene.goButton.isHidden = !canTravel
+    gameScene.setCourseSelection(planet, canTravel: course != nil)
   }
 
   func numberOfComponents(in pickerView: UIPickerView) -> Int { 1 }

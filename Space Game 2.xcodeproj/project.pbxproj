@@ -25,6 +25,10 @@
 		97CFB5143DF548B1A4200001 /* BrickCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97CFB5143DF548B1A4100001 /* BrickCatalog.swift */; };
 		97CFB5143DF548B1A4200002 /* CargoBay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97CFB5143DF548B1A4100002 /* CargoBay.swift */; };
 		97CFB5143DF548B1A4200003 /* CargoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97CFB5143DF548B1A4100003 /* CargoView.swift */; };
+		72ADEAA60002000000000000 /* RadarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72ADEAA60001000000000000 /* RadarView.swift */; };
+		72ADEAA60002000000000001 /* RadarLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72ADEAA60001000000000001 /* RadarLabel.swift */; };
+		72ADEAA60002000000000002 /* RadarArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72ADEAA60001000000000002 /* RadarArtwork.swift */; };
+		72ADEAA60002000000000003 /* RadarAssets in Resources */ = {isa = PBXBuildFile; fileRef = 72ADEAA60001000000000003 /* RadarAssets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -48,6 +52,10 @@
 		97CFB5143DF548B1A4100002 /* CargoBay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CargoBay.swift; sourceTree = "<group>"; };
 		97CFB5143DF548B1A4100003 /* CargoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CargoView.swift; sourceTree = "<group>"; };
 		A381FFA906B04A2E966D5782 /* OrbitCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitCatalog.swift; sourceTree = "<group>"; };
+		72ADEAA60001000000000000 /* RadarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarView.swift; sourceTree = "<group>"; };
+		72ADEAA60001000000000001 /* RadarLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarLabel.swift; sourceTree = "<group>"; };
+		72ADEAA60001000000000002 /* RadarArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarArtwork.swift; sourceTree = "<group>"; };
+		72ADEAA60001000000000003 /* RadarAssets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = RadarAssets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -76,6 +84,9 @@
 				97CFB5143DF548B1A4100003 /* CargoView.swift */,
 				E9AE7068909E485AB1971101 /* BoostOdometer.swift */,
 				4E294707225EC24D00CF996B /* ConsoleView.swift */,
+				72ADEAA60001000000000002 /* RadarArtwork.swift */,
+				72ADEAA60001000000000001 /* RadarLabel.swift */,
+				72ADEAA60001000000000000 /* RadarView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -139,6 +150,7 @@
 				4E81B4D8224FC75D0010FA9C /* View Controllers */,
 				4ECFDEF622447B31002457BC /* Info.plist */,
 				4EA19CBB2266629100A575B7 /* Assets.xcassets */,
+				72ADEAA60001000000000003 /* RadarAssets */,
 			);
 			path = "Space Game 2";
 			sourceTree = "<group>";
@@ -203,6 +215,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4EA19CBC2266629100A575B7 /* Assets.xcassets in Resources */,
+				72ADEAA60002000000000003 /* RadarAssets in Resources */,
 				4ECFDEF522447B31002457BC /* LaunchScreen.storyboard in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -227,6 +240,9 @@
 				97CFB5143DF548B1A4200003 /* CargoView.swift in Sources */,
 				E9AE7068909E485AB1971102 /* BoostOdometer.swift in Sources */,
 				4E294708225EC24D00CF996B /* ConsoleView.swift in Sources */,
+				72ADEAA60002000000000002 /* RadarArtwork.swift in Sources */,
+				72ADEAA60002000000000001 /* RadarLabel.swift in Sources */,
+				72ADEAA60002000000000000 /* RadarView.swift in Sources */,
 				4ECFDEED22447B2E002457BC /* GameViewController.swift in Sources */,
 				4ECFDEE522447B2E002457BC /* AppDelegate.swift in Sources */,
 				4E81B4DE224FC7EA0010FA9C /* Utility.swift in Sources */,
