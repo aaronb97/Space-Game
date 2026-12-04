@@ -25,10 +25,6 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
   private var hasBlueRocket = false
   private var labels: [PlanetLabel] = []
   private var starfields: [SKSpriteNode] = []
-  private let texturedPlanets = [
-    "Earth", "The Moon", "Mars", "Mercury", "Uranus",
-    "Neptune", "Saturn", "Jupiter",
-  ]
   private var lastRefresh: TimeInterval = 0
   private var lastFrameTime: TimeInterval?
   private var boostTickerStartedAt: TimeInterval?
@@ -765,12 +761,17 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
   }
 
   private func updatePlanetTextures(zoom: Double) {
-    for name in texturedPlanets {
-      guard let planet = planetDict[name] else { continue }
+    for planet in planetDict.values where planet.destination.type != "Star" {
       if planet.radius / zoom >= 12, !planet.isHidden {
-        if planet.fillTexture == nil {
-          planet.fillTexture = SKTexture(imageNamed: name)
+        guard planet.fillTexture == nil else { continue }
+
+        if let mapImage = UIImage(named: planet.destination.name) {
+          planet.fillTexture = SKTexture(image: mapImage)
           planet.fillColor = .white
+        } else {
+          let surface = RadarArtwork.surfaceTexture(for: planet.destination)
+          planet.fillTexture = SKTexture(imageNamed: surface.name)
+          planet.fillColor = surface.tint
         }
       } else if planet.fillTexture != nil {
         planet.fillTexture = nil

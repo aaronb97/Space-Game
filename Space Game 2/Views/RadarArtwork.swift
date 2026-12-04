@@ -30,6 +30,16 @@ enum RadarArtwork {
     UIImage(named: "RadarAssets/\(name).\(ext)")
   }
 
+  static func surfaceTexture(for body: OrbitCatalog.Destination) -> (name: String, tint: UIColor) {
+    let name = body.name.lowercased().replacingOccurrences(of: "the ", with: "")
+    let file = name == "triton" ? "triton.png" : "\(name).jpg"
+    if Bundle.main.url(forResource: file, withExtension: nil, subdirectory: "RadarAssets") != nil {
+      return ("RadarAssets/\(file)", .white)
+    }
+
+    return ("RadarAssets/moon.jpg", UIColor(body.color).lighter() ?? .white)
+  }
+
   static func sky() -> SCNNode {
     let sphere = SCNSphere(radius: 1)
     sphere.segmentCount = 72
@@ -50,16 +60,13 @@ enum RadarArtwork {
     sphere.segmentCount = 64
     let material = SCNMaterial()
     material.lightingModel = .lambert
-    let name = body.name.lowercased().replacingOccurrences(of: "the ", with: "")
     if body.type == "Star" {
       material.diffuse.contents = UIColor.white
       material.lightingModel = .constant
-    } else if let image = texture(name, ext: name == "triton" ? "png" : "jpg") {
-      material.diffuse.contents = image
     } else {
-      // Unmapped moons retain their catalog tint over the lunar relief.
-      material.diffuse.contents = texture("moon")
-      material.multiply.contents = UIColor(body.color).lighter()
+      let surface = surfaceTexture(for: body)
+      material.diffuse.contents = UIImage(named: surface.name)
+      material.multiply.contents = surface.tint
     }
     sphere.materials = [material]
     let node = SCNNode(geometry: sphere)
@@ -78,7 +85,7 @@ enum RadarArtwork {
       halo.renderingOrder = 2
       node.addChildNode(halo)
     }
-    if name == "saturn" {
+    if body.name == "Saturn" {
       let ring = SCNPlane(width: 5.5, height: 5.5)
       let bands = SCNMaterial()
       bands.diffuse.contents = texture("saturn_rings", ext: "png")
@@ -133,8 +140,6 @@ final class RadarRocket: SCNNode {
   private let hullPivot = SCNNode()
   private var spinAngle: Float = 0
   private let model: SCNNode
-  private let plume = SCNCone(topRadius: 0.102, bottomRadius: 0, height: 0.25)
-  private let core = SCNCone(topRadius: 0.071, bottomRadius: 0, height: 0.22)
   private var blue: Bool?
 
   override init() {
@@ -152,20 +157,15 @@ final class RadarRocket: SCNNode {
     model.position.y = -0.35
     hullPivot.addChildNode(model)
     addChildNode(hullPivot)
-    for (shape, y) in [(plume, Float(-0.375)), (core, Float(-0.4))] {
-      let flame = SCNNode(geometry: shape)
-      shape.firstMaterial = SCNMaterial()
-      shape.firstMaterial?.lightingModel = .constant
-      flame.position.y = y
-      addChildNode(flame)
-    }
-    // Fit the entire mesh, including the plume, to the 2D sprite's world dimensions.
     let (low, high) = boundingBox
     let extent = SIMD3<Float>(high) - SIMD3<Float>(low)
+    // Keep the original tail extent in the sprite fit so removing the flame
+    // preserves the hull's scale and position during the transition.
+    let spriteHeight = high.y - min(low.y, -0.51)
     let size = MapCamera.rocketSizeKilometers
     let width = Float(size.width) / Float(RadarView.kilometersPerUnit)
     let height = Float(size.height) / Float(RadarView.kilometersPerUnit)
-    simdScale = SIMD3(width / extent.x, height / extent.y, width / extent.z)
+    simdScale = SIMD3(width / extent.x, height / spriteHeight, width / extent.z)
     setBlue(false)
   }
 
@@ -177,7 +177,6 @@ final class RadarRocket: SCNNode {
       spinAngle = (spinAngle + rate * Float(elapsed)).truncatingRemainder(dividingBy: 2 * .pi)
     }
 
-    // Spin just the hull around its nose-to-tail axis. The exhaust follows the ship.
     hullPivot.eulerAngles.y = inFlight ? spinAngle : 0
   }
 
@@ -197,7 +196,5 @@ final class RadarRocket: SCNNode {
         material.shininess = 0.55
       }
     }
-    plume.firstMaterial?.diffuse.contents = UIColor(unlocked ? 0x2275ef : 0xf48b20)
-    core.firstMaterial?.diffuse.contents = UIColor(unlocked ? 0x55e7ff : 0xffde48)
   }
 }
