@@ -1,0 +1,47 @@
+"Space Game 2/View Controllers/GameViewController.swift"
+  s_8105709558cd10::t_0842d121091a0c 15
+"Space Game 2/Views/RadarLabel.swift"
+  s_8105709558cd10::t_f184608fc7606a 48-49,71,73-77,80,86-87,89,101,105,111,121,146-148,163-164
+"Space Game 2/Nodes/PlanetLabel.swift"
+  s_8105709558cd10::t_f81ca1e67d0f51 6-9,15-20
+"Space Game 2/Other swift files/OrbitTrailLayer.swift"
+  s_8105709558cd10::t_0842d121091a0c 4-6,8-14,18,20-39,50,52-59,61-62,67,70,72,77
+  s_8105709558cd10::t_f81ca1e67d0f51 7,15-17,19
+tools/balance/Checks.swift
+  s_8105709558cd10::t_78282d09f07b11 136-137,141
+  s_8105709558cd10::t_0024a87bcf1e37 114
+  s_8105709558cd10::t_e700ce906963a9 7,103,107-113,115-131
+  s_8105709558cd10::t_14a899ab82b297 132-133
+README.md
+  s_8105709558cd10::t_e700ce906963a9 26
+  s_8105709558cd10::t_0842d121091a0c 22
+"Space Game 2/Other swift files/GameProgress.swift"
+  s_8105709558cd10::t_0024a87bcf1e37 127
+  s_8105709558cd10::t_f81ca1e67d0f51 129-134,137-145
+  s_8105709558cd10::t_f184608fc7606a 135-136
+"Space Game 2/Other swift files/OrbitCatalog.swift"
+  s_8105709558cd10::t_f81ca1e67d0f51 60
+"Space Game 2/Views/RadarView.swift"
+  s_8105709558cd10::t_f184608fc7606a 7,161,165-166,174-175,290-291,327,334,342,345-350,352-353,357
+  s_8105709558cd10::t_e700ce906963a9 8,328-329,331-333,335-341,343,361-368
+"Space Game 2/Other swift files/GameScene.swift"
+  s_8105709558cd10::t_f184608fc7606a 551-552,719-721
+  s_8105709558cd10::t_f81ca1e67d0f51 38,382,548-550,554-569,705,708-710,717,735-739,755
+  s_8105709558cd10::t_0842d121091a0c 105,359,465,479,699,908
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "73f3840416c0f33ab0fbeb804af9ff5f12f6da55",
+  "prompts": {},
+  "sessions": {
+    "s_8105709558cd10": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a242c7-42c8-7e42-9384-6ed7b32c997f",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
