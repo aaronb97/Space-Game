@@ -32,7 +32,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
   private var lastRefresh: TimeInterval = 0
   private var lastFrameTime: TimeInterval?
   private var boostTickerStartedAt: TimeInterval?
-  private var day: Int?
+  private var radarTrailsNeedUpdate = false
   private var centers: [String: SpacePoint] = [:]
   private var orbitalMotion: [String: SpacePoint] = [:]
   private var shipPosition = SpacePoint.zero
@@ -383,7 +383,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     radar.accessibilityViewIsModal = false
     view.addSubview(radar)
     radarView = radar
-    radar.rebuildBodies(centers: centers, trails: orbitalTrails, contacts: reachableBodies)
+    radar.rebuildBodies(contacts: reachableBodies)
   }
 
   private func setPinchSpan(_ span: CGFloat) {
@@ -433,6 +433,11 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
   private func updateRadarCamera(elapsed: TimeInterval) {
     guard let radarView else { return }
+    if radarTrailsNeedUpdate {
+      radarView.setTrails(orbitalTrails)
+      radarTrailsNeedUpdate = false
+    }
+
     let boost: Float =
       boostTickerStartedAt.map { start in
         let t = min(1, max(0, (CACurrentMediaTime() - start) / BoostTickerTiming.duration))
@@ -482,38 +487,21 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
   }
 
   private func refresh(at now: Date, updateStatus: Bool, animationDuration: TimeInterval = 0) {
-    var changedDay = false
-    if day == nil || updateStatus {
-      let today = OrbitCatalog.day(containing: now)
-      if day != today {
-        centers = OrbitCatalog.positions(on: today)
-        orbitalMotion = OrbitCatalog.orbitalMotion(on: today)
-        orbitalTrails = OrbitCatalog.trails(on: today, centers: centers)
-        day = today
-        changedDay = true
-      }
+    let arrived = progress.advance(to: now)
+    if updateStatus || arrived {
+      centers = OrbitCatalog.positions(at: now)
+      orbitalMotion = OrbitCatalog.orbitalMotion(at: now)
     }
 
-    let arrived = progress.advance(to: now, centers: centers)
     let cargoDayChanged =
-      (updateStatus || changedDay)
-      && progress.observeCargoDay(OrbitCatalog.day(containing: now))
-    let cargoExpired = (updateStatus || changedDay) && progress.expireCargo(at: now)
+      updateStatus && progress.observeCargoDay(OrbitCatalog.day(containing: now))
+    let cargoExpired = updateStatus && progress.expireCargo(at: now)
 
     let previousPosition = shipPosition
     let previousHeading = shipHeading
-    if let flight = progress.flight, let destination = travelingTo,
-      let center = centers[flight.destination]
-    {
-      // The ETA stays continuous when the map moves its endpoints at midnight.
-      let origin = flight.origin(relativeTo: centers)
-      let approach = center - origin
-      let distance = approach.length
-      let heading = distance > 0 ? approach / distance : .zero
-      let surface = center - heading * min(distance, destination.radius)
-      shipPosition = origin + (surface - origin) * flight.fraction(at: now)
-      shipHeading = heading
-      if distance > 0 && animationDuration > 0 && radarBlend < 1 {
+    if let flight = progress.flight, let pose = flight.pose(at: now, centers: centers) {
+      (shipPosition, shipHeading) = pose
+      if shipHeading.vector != .zero && animationDuration > 0 && radarBlend < 1 {
         moveStarfield(speed: flight.speed, elapsed: animationDuration)
       }
     } else if let planet = currentPlanet,
@@ -524,7 +512,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
       shipHeading = direction
     }
 
-    if changedDay || previousPosition.vector != shipPosition.vector
+    if updateStatus || previousPosition.vector != shipPosition.vector
       || previousHeading.vector != shipHeading.vector || arrived
     {
       mapNeedsRender = true
@@ -532,8 +520,8 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
     if arrived || cargoDayChanged || cargoExpired { progress.save() }
     if arrived { reportArrival() }
-    if updateStatus || changedDay || arrived {
-      let radarChanged = refreshRadar(rebuildTrails: changedDay)
+    if updateStatus || arrived {
+      let radarChanged = refreshRadar(at: now)
       if panel == .course {
         if radarChanged {
           consoleView.reloadDestinations(preserveSelection: true)
@@ -576,16 +564,14 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
   }
 
   @discardableResult
-  private func refreshRadar(rebuildTrails: Bool = false) -> Bool {
+  private func refreshRadar(at date: Date) -> Bool {
     let reachable = radarContacts(at: progress.level(.radar))
     let changed = reachable != reachableBodies
     reachableBodies = reachable
-    if changed || rebuildTrails {
-      let trails = orbitalTrails.filter { reachable.contains($0.destination.name) }
-      trailLayer.setTrails(trails)
-      radarView?.rebuildBodies(centers: centers, trails: trails, contacts: reachable)
-      mapNeedsRender = true
-    }
+    if changed { radarView?.rebuildBodies(contacts: reachable) }
+    orbitalTrails = OrbitCatalog.trails(at: date, centers: centers, contacts: reachable)
+    trailLayer.setTrails(orbitalTrails)
+    radarTrailsNeedUpdate = true
     return changed
   }
 
@@ -915,7 +901,6 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
       progress.save()
       mapCamera = MapCamera()
       lastFrameTime = nil
-      day = nil
       invalidateMapProjection()
       for tile in starfields { tile.removeFromParent() }
       starfields.removeAll()

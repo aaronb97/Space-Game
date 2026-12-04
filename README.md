@@ -19,7 +19,9 @@ Run `python3 tools/balance/run.py` from the repository root on a Mac with Swift 
 
 ## The map
 
-The app calculates 3D positions at the start of each local calendar day and projects them onto a 2D map. Pinch to zoom, then drag with one finger once the flight panel hides to tilt the view. Twist with two fingers to roll the view. Double-tap the map while zoomed out to return to the default close-up. Trails extend back roughly a quarter of an orbit, with moons shown relative to their parent bodies.
+The map and radar update planet and moon positions every second. Launching locks in the arrival time, and the rocket moves toward the destination’s current surface as time passes. Early in a flight the launch site moves with the departure planet. Its influence fades to zero halfway through the trip. Rerouting sets a new fixed starting point at the rocket’s current position and calculates a new arrival time. A boost shortens the remaining time.
+
+The 2D map projects the same orbits shown on the radar. Pinch to zoom, then drag with one finger once the flight panel hides to tilt the view. Twist with two fingers to roll the view. Double-tap the map while zoomed out to return to the default close-up. Trails extend back roughly a quarter of an orbit, with moons shown relative to their parent bodies.
 
 The main planets use [JPL's approximate orbital equations](https://ssd.jpl.nasa.gov/planets/approx_pos.html). Many moons use orbits fitted to the original Horizons data. Your radar range controls which bodies and trails are visible.
 

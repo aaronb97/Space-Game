@@ -3,10 +3,9 @@ import SceneKit
 final class RadarView: UIView {
   struct Body {
     let destination: OrbitCatalog.Destination
-    let center: SpacePoint
     let radius: Float
     let globe: SCNNode
-    let orbit: SCNNode?
+    let orbit: SCNNode
     let label: RadarLabel
 
     var cameraClearanceRadius: Float {
@@ -154,11 +153,12 @@ final class RadarView: UIView {
   ) {
     var systemExtent: Float = 0
     for body in bodies {
-      let position = Self.vector(body.center - ship)
+      guard let center = centers[body.destination.name] else { continue }
+      let position = Self.vector(center - ship)
       systemExtent = max(
         systemExtent, simd_length(position) + body.radius * RadarArtwork.solarHaloRadius)
       body.globe.simdPosition = position
-      body.orbit?.simdPosition = position
+      body.orbit.simdPosition = position
     }
 
     let nearest = bodies.min {
@@ -314,30 +314,32 @@ final class RadarView: UIView {
     return distance
   }
 
-  func rebuildBodies(
-    centers: [String: SpacePoint], trails: [OrbitCatalog.Trail],
-    contacts: Set<String>
-  ) {
+  func setTrails(_ trails: [OrbitCatalog.Trail]) {
+    for body in bodies {
+      if let trail = trails.first(where: { $0.destination.name == body.destination.name }) {
+        body.orbit.geometry = RadarArtwork.trail(trail, radius: body.radius)
+      }
+    }
+  }
+
+  func rebuildBodies(contacts: Set<String>) {
     for body in bodies {
       body.globe.removeFromParentNode()
-      body.orbit?.removeFromParentNode()
+      body.orbit.removeFromParentNode()
       body.label.removeFromParentNode()
     }
     bodies = OrbitCatalog.destinations.compactMap { destination in
-      guard contacts.contains(destination.name), let center = centers[destination.name] else {
-        return nil
-      }
+      guard contacts.contains(destination.name) else { return nil }
       let radius = Float(destination.radius / Self.kilometersPerUnit)
       let globe = RadarArtwork.body(destination)
       globe.simdScale = SIMD3(repeating: radius)
-      let orbit = trails.first { $0.destination.name == destination.name }
-        .flatMap { RadarArtwork.trail($0, radius: radius) }
+      let orbit = SCNNode()
       let label = RadarLabel(name: destination.name)
       world.rootNode.addChildNode(globe)
       world.rootNode.addChildNode(label)
-      if let orbit { world.rootNode.addChildNode(orbit) }
+      world.rootNode.addChildNode(orbit)
       return Body(
-        destination: destination, center: center, radius: radius, globe: globe,
+        destination: destination, radius: radius, globe: globe,
         orbit: orbit, label: label)
     }
 

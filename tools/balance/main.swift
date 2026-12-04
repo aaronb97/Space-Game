@@ -51,8 +51,6 @@ func run(_ config: Experiment) throws {
     else {
       throw InputError("Invalid start date '\(dateText)'. Expected YYYY-MM-DD.")
     }
-    let startDay = OrbitCatalog.day(containing: start)
-    let skies = (0...config.days).map { Sky(day: startDay + $0) }
     let cutoff = start.addingTimeInterval(Double(config.days) * 86400)
     for trial in 0..<config.trialsPerStart {
       var streams = SeededRandom(state: config.seed &+ (UInt64(index) << 32) &+ UInt64(trial))
@@ -60,16 +58,16 @@ func run(_ config: Experiment) throws {
       let offerSeed = streams.next()
       for profile in config.profiles {
         let visits = profile.visits(start: start, days: config.days, seed: attendanceSeed)
+          .map { (date: $0, sky: Sky(at: $0)) }
         for boost in config.boostIntervals {
           for brick in config.brickIntervals {
             var campaign = Campaign(config: config, boost: boost, brick: brick)
             var offers = SeededRandom(state: offerSeed)
-            for now in visits {
-              let sky = skies[OrbitCatalog.day(containing: now) - startDay]
-              campaign.visit(at: now, sky: sky, seed: offers.next())
+            for visit in visits {
+              campaign.visit(at: visit.date, sky: visit.sky, seed: offers.next())
             }
             // Offline flight completes at its ETA. Sales require an attended session.
-            campaign.arrive(by: cutoff, sky: skies[config.days])
+            campaign.arrive(by: cutoff)
             let o = campaign.outcome
             let counts = [
               trial, o.visits, o.idle, o.offers, o.noFit, o.loaded, o.delivered, o.boosts,

@@ -208,15 +208,14 @@ enum OrbitCatalog {
     Int(floor((date.timeIntervalSince1970 + Double(timeZone.secondsFromGMT(for: date))) / 86_400))
   }
 
-  static func positions(on day: Int) -> [String: SpacePoint] {
-    positions(at: Double(day))
+  static func positions(at date: Date) -> [String: SpacePoint] {
+    positions(at: date.timeIntervalSince1970 / 86_400)
   }
 
-  static func orbitalMotion(on day: Int) -> [String: SpacePoint] {
+  static func orbitalMotion(at date: Date) -> [String: SpacePoint] {
     // Sample around the displayed positions to get the tangent, including motion of each moon's parent.
-    let minute = 1.0 / 1_440
-    let before = positions(at: Double(day) - minute)
-    let after = positions(at: Double(day) + minute)
+    let before = positions(at: date.addingTimeInterval(-60))
+    let after = positions(at: date.addingTimeInterval(60))
     return after.reduce(into: [:]) { motion, body in
       if let previous = before[body.key] { motion[body.key] = body.value - previous }
     }
@@ -240,12 +239,15 @@ enum OrbitCatalog {
     return centers
   }
 
-  static func trails(on day: Int, centers: [String: SpacePoint]) -> [Trail] {
+  static func trails(at date: Date, centers: [String: SpacePoint], contacts: Set<String>) -> [Trail]
+  {
     let sampleCount = 64
     return destinations.compactMap { destination in
       let orbit = destination.orbit
-      guard let period = orbit.period, let center = centers[destination.name] else { return nil }
-      let now = Double(day)
+      guard contacts.contains(destination.name), let period = orbit.period,
+        let center = centers[destination.name]
+      else { return nil }
+      let now = date.timeIntervalSince1970 / 86_400
       let current = orbit.position(on: now)
       // Anchor satellite trails to the current parent so they show the local orbit.
       // This also connects barycentric orbits to the exact displayed center.

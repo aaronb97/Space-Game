@@ -104,9 +104,9 @@ struct FreightClock {
 struct Sky {
   let centers, motion: [String: SpacePoint]
 
-  init(day: Int) {
-    centers = OrbitCatalog.positions(on: day)
-    motion = OrbitCatalog.orbitalMotion(on: day)
+  init(at date: Date) {
+    centers = OrbitCatalog.positions(at: date)
+    motion = OrbitCatalog.orbitalMotion(at: date)
   }
 
   func position(of game: GameProgress, at now: Date) -> SpacePoint {
@@ -114,12 +114,7 @@ struct Sky {
       let body = OrbitCatalog.byName[game.dockedAt]!
       return centers[body.name]! + game.dockDirection * body.radius
     }
-    let origin = flight.origin(relativeTo: centers)
-    let body = OrbitCatalog.byName[flight.destination]!
-    let approach = centers[body.name]! - origin
-    let length = approach.length
-    guard length > 0 else { return origin }
-    return origin + approach * (max(0, length - body.radius) / length * flight.fraction(at: now))
+    return flight.pose(at: now, centers: centers)!.position
   }
 }
 
@@ -164,8 +159,8 @@ struct Campaign {
     return best?.name
   }
 
-  mutating func arrive(by now: Date, sky: Sky) {
-    guard let arrival = game.flight?.arrivesAt, game.advance(to: now, centers: sky.centers) else {
+  mutating func arrive(by now: Date) {
+    guard let arrival = game.flight?.arrivesAt, game.advance(to: now) else {
       return
     }
     if let launch = firstCrossingLaunch {
@@ -230,7 +225,7 @@ struct Campaign {
   mutating func visit(at now: Date, sky: Sky, seed: UInt64) {
     outcome.visits += 1
     let period = freight.period(at: now)
-    arrive(by: now, sky: sky)
+    arrive(by: now)
     game.observeCargoDay(period)
     game.expireCargo(at: now)
     let point = sky.position(of: game, at: now)

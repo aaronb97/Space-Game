@@ -2,11 +2,12 @@ import Foundation
 
 @main
 struct Checks {
-  static func main() {
+  static func main() throws {
+    try checkFlightPositions()
     // 23:59 UTC. Calendar and rolling rules disagree one minute later.
     let launch = Date(timeIntervalSince1970: 86_400 * 20_000 + 86_340)
     let midnight = launch.addingTimeInterval(60)
-    let sky = Sky(day: OrbitCatalog.day(containing: launch))
+    let sky = Sky(at: launch)
     var daily = GameProgress()
     let point = sky.position(of: daily, at: launch)
     precondition(
@@ -77,7 +78,7 @@ struct Checks {
     clock.startWindow(at: launch)
     precondition(!cargoGame.canCollect(at: midnight, period: clock.period(at: midnight)))
     let landed = cargoGame.flight!.arrivesAt
-    precondition(cargoGame.advance(to: landed, centers: sky.centers))
+    precondition(cargoGame.advance(to: landed))
     precondition(cargoGame.deliverBrick(id: brickID, at: landed) == 10)
     precondition(cargoGame.purchase(.radar, expectedLevel: 0) && cargoGame.balance == 0)
     let dock = sky.position(of: cargoGame, at: landed)
@@ -98,8 +99,77 @@ struct Checks {
     var calendar = FreightClock(.daily)
     precondition(calendar.period(at: midnight) == calendar.period(at: launch) + 1)
     print(
-      "Passed rolling cooldown, boost reminder, exact ETA, launch, cargo, payout, purchase and missed-window checks."
+      "Passed orbit, flight, save compatibility, boost, cargo, payout, purchase and missed-window checks."
     )
+  }
+
+  static func checkFlightPositions() throws {
+    let midnight = Date(timeIntervalSince1970: 20_000 * 86_400)
+    let before = OrbitCatalog.positions(at: midnight.addingTimeInterval(-1))
+    let after = OrbitCatalog.positions(at: midnight)
+    for name in ["Earth", "The Moon", "Phobos"] {
+      let step = (after[name]! - before[name]!).length
+      precondition((1...50).contains(step), "Expected one second of orbital motion at midnight")
+    }
+
+    // A daily-map save with two-coordinate points and a flight already underway.
+    let save = """
+      {"dockedAt":"Earth","dockDirection":[0,1],"visited":["Earth"],"balance":42,
+       "cargo":[],"upgrades":[],"deliveries":{},
+       "flight":{"destination":"Mars","origin":[100,20],"departure":"Earth",
+                 "departureCenter":[0,20],"startedAt":0,"arrivesAt":1000,"progressAtStart":0,
+                 "speed":50000,"departureSystem":"Earth"}}
+      """
+    var game = try JSONDecoder().decode(GameProgress.self, from: Data(save.utf8))
+    let flight = game.flight!
+    let start = Date(timeIntervalSinceReferenceDate: 0)
+    let quarter = start.addingTimeInterval(250)
+    let radius = OrbitCatalog.byName["Mars"]!.radius
+    var centers = ["Earth": SpacePoint(0, 20, 0), "Mars": SpacePoint(1100 + radius, 20, 0)]
+    func position(_ seconds: Double) -> SpacePoint {
+      flight.pose(at: start.addingTimeInterval(seconds), centers: centers)!.position
+    }
+
+    precondition(game.balance == 42 && flight.arrivesAt == start.addingTimeInterval(1000))
+    precondition(position(0).vector == flight.origin.vector)
+    centers["Earth"] = SpacePoint(80, 20, 0)
+    precondition(position(0).vector.x == 180)
+    precondition(position(250).vector.x == 395)  // Anchor = 100 + 75% of Earth's displacement.
+    precondition(position(500).vector.x == 600)
+    precondition(position(750).vector.x == 850)
+    centers["Mars"] = SpacePoint(1180 + radius, 20, 0)
+    precondition(position(250).vector.x == 415)
+    precondition(position(1000).vector.x == 1180)
+
+    var boosted = flight
+    boosted.boost(at: quarter, multiplier: 2)
+    precondition(
+      boosted.pose(at: quarter, centers: centers)!.position.vector == position(250).vector)
+
+    centers["Mercury"] = SpacePoint(100_000, 50_000, 25)
+    let turn = position(250)
+    precondition(
+      game.setCourse(to: "Mercury", from: turn, centers: centers, orbitalMotion: [:], at: quarter))
+    let rerouted = game.flight!
+    precondition(rerouted.pose(at: quarter, centers: centers)!.position.vector == turn.vector)
+    let during = quarter.addingTimeInterval(rerouted.arrivesAt.timeIntervalSince(quarter) / 4)
+    let inSpace = rerouted.pose(at: during, centers: centers)!.position
+    centers["Earth"] = .zero
+    let restored = try JSONDecoder().decode(GameProgress.self, from: JSONEncoder().encode(game))
+    precondition(
+      restored.flight!.pose(at: during, centers: centers)!.position.vector == inSpace.vector)
+    precondition(restored.flight!.arrivesAt == rerouted.arrivesAt)
+
+    let arrival = rerouted.arrivesAt
+    let sky = Sky(at: arrival)
+    let landingPoint = sky.position(of: game, at: arrival)
+    var offline = game
+    precondition(!game.advance(to: arrival.addingTimeInterval(-1)))
+    precondition(game.advance(to: arrival))
+    precondition((sky.position(of: game, at: arrival) - landingPoint).length < 0.001)
+    precondition(offline.advance(to: arrival.addingTimeInterval(86_400)))
+    precondition(offline.dockDirection.vector == game.dockDirection.vector)
+    precondition(offline.dockedAt == "Mercury" && offline.balance == 42)
   }
 
   static func checkBoostReminders() {

@@ -34,11 +34,29 @@ struct Flight: Codable {
     return progressAtStart + (1 - progressAtStart) * fraction
   }
 
-  func origin(relativeTo centers: [String: SpacePoint]) -> SpacePoint {
-    guard let departure, let departureCenter, let currentCenter = centers[departure] else {
-      return origin
+  func pose(at date: Date, centers: [String: SpacePoint]) -> (
+    position: SpacePoint, heading: SpacePoint
+  )? {
+    guard let center = centers[destination], let body = OrbitCatalog.byName[destination] else {
+      return nil
     }
-    return origin + (currentCenter - departureCenter)
+
+    let progress = fraction(at: date)
+    var anchor = origin
+    if progress < 0.5, let departure, let departureCenter,
+      let departureCenterNow = centers[departure]
+    {
+      // Square smoothstep so the moving launch site still dominates at quarter progress.
+      let t = 2 * progress
+      let eased = t * t * (3 - 2 * t)
+      anchor = origin + (departureCenterNow - departureCenter) * (1 - eased * eased)
+    }
+
+    let approach = center - anchor
+    let distance = approach.length
+    let heading = distance > 0 ? approach / distance : SpacePoint(0, -1, 0)
+    let surface = center - heading * body.radius
+    return (anchor + (surface - anchor) * progress, heading)
   }
 
   mutating func boost(at date: Date, multiplier: Double) {
@@ -288,7 +306,7 @@ struct GameProgress: Codable {
     var speedBonus = 0.0
     if let flight {
       if let oldCenter = centers[flight.destination],
-        let turn = (oldCenter - flight.origin(relativeTo: centers)).angle(to: newDirection)
+        let turn = (oldCenter - position).angle(to: newDirection)
       {
         speed = max(baseSpeed, flight.speed * (1 - turn / .pi))
       }
@@ -327,12 +345,14 @@ struct GameProgress: Codable {
   }
 
   @discardableResult
-  mutating func advance(to date: Date, centers: [String: SpacePoint]) -> Bool {
-    guard let flight, date >= flight.arrivesAt, let center = centers[flight.destination] else {
+  mutating func advance(to date: Date) -> Bool {
+    guard let flight, date >= flight.arrivesAt,
+      let center = OrbitCatalog.positions(at: flight.arrivesAt)[flight.destination]
+    else {
       return false
     }
     land(
-      at: flight.destination, approachFrom: flight.origin(relativeTo: centers) - center,
+      at: flight.destination, approachFrom: flight.origin - center,
       date: flight.arrivesAt)
     return true
   }

@@ -94,7 +94,7 @@ enum RadarArtwork {
     return node
   }
 
-  static func trail(_ trail: OrbitCatalog.Trail, radius: Float) -> SCNNode? {
+  static func trail(_ trail: OrbitCatalog.Trail, radius: Float) -> SCNGeometry? {
     guard let head = trail.points.first, trail.points.count > 1 else { return nil }
     var positions = trail.points.map { RadarView.vector($0 - head) }
     // Solar orbit samples can be much farther apart than the near-body fade.
@@ -125,7 +125,7 @@ enum RadarArtwork {
     material.blendMode = .alpha
     material.writesToDepthBuffer = false
     line.materials = [material]
-    return SCNNode(geometry: line)
+    return line
   }
 }
 
