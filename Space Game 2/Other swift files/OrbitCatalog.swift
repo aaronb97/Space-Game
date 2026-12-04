@@ -79,6 +79,20 @@ enum OrbitCatalog {
     let destination: Destination
     let points: [SpacePoint]  // From the current center back through the orbit.
     let extent: Double
+
+    // Fractions of a quarter orbit, shared by the path and its opacity gradient.
+    // Replace the first six uniform steps with 30 shorter steps. The fifth power
+    // makes the spacing grow to one full step at the join (6 * 5 / 30 = 1).
+    static let sampleFractions: [Double] = {
+      let uniformSteps = 64
+      let refinedSteps = 6
+      let headSamples = 5 * refinedSteps
+      let head = (0...headSamples).map { index in
+        Double(refinedSteps) * pow(Double(index) / Double(headSamples), 5) / Double(uniformSteps)
+      }
+      let tail = ((refinedSteps + 1)...uniformSteps).map { Double($0) / Double(uniformSteps) }
+      return head + tail
+    }()
   }
 
   fileprivate enum Orbit {
@@ -242,7 +256,6 @@ enum OrbitCatalog {
 
   static func trails(at date: Date, centers: [String: SpacePoint], contacts: Set<String>) -> [Trail]
   {
-    let sampleCount = 64
     return destinations.compactMap { destination in
       let orbit = destination.orbit
       guard contacts.contains(destination.name), let period = orbit.period,
@@ -252,12 +265,11 @@ enum OrbitCatalog {
       let current = orbit.position(on: now)
       // Anchor satellite trails to the current parent so they show the local orbit.
       // This also connects barycentric orbits to the exact displayed center.
-      var points = [center]
-      points.reserveCapacity(sampleCount + 1)
       var extent = 0.0
-      for sample in 1...sampleCount {
-        let offset =
-          orbit.position(on: now - Double(sample) * period / (4 * Double(sampleCount))) - current
+      var points = [center]
+      points.reserveCapacity(Trail.sampleFractions.count)
+      for fraction in Trail.sampleFractions.dropFirst() {
+        let offset = orbit.position(on: now - fraction * period / 4) - current
         points.append(center + offset)
         extent = max(extent, offset.length)
       }

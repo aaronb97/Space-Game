@@ -4,6 +4,7 @@ import Foundation
 struct Checks {
   static func main() throws {
     try checkFlightPositions()
+    checkOrbitTrails()
     checkUnidentifiedRadarContacts()
     // 23:59 UTC. Calendar and rolling rules disagree one minute later.
     let launch = Date(timeIntervalSince1970: 86_400 * 20_000 + 86_340)
@@ -102,6 +103,39 @@ struct Checks {
     print(
       "Passed orbit, flight, radar, save compatibility, boost, cargo, payout, purchase and missed-window checks."
     )
+  }
+
+  static func checkOrbitTrails() {
+    let date = Date(timeIntervalSince1970: 20_000 * 86_400)
+    let centers = OrbitCatalog.positions(at: date)
+    let trails = OrbitCatalog.trails(at: date, centers: centers, contacts: Set(centers.keys))
+    let fractions = OrbitCatalog.Trail.sampleFractions
+    precondition(fractions.first == 0 && fractions.last == 1 && fractions.count <= 97)
+    precondition(zip(fractions, fractions.dropFirst()).allSatisfy { $1 > $0 })
+    for trail in trails {
+      precondition(trail.points.count == fractions.count)
+      precondition(trail.points[0].vector == centers[trail.destination.name]!.vector)
+      precondition((trail.points[1] - trail.points[0]).length < 4 * trail.destination.radius)
+    }
+
+    // Compare the polyline to Miranda's actual orbit from a camera one radius from its center.
+    let trail = trails.first { $0.destination.name == "Miranda" }!
+    let head = trail.points[0]
+    let eye = head + SpacePoint(0, 0, trail.destination.radius)
+    let quarterOrbit = 1.4135 * 86_400 / 4
+    func reference(at fraction: Double) -> SpacePoint {
+      let past = OrbitCatalog.positions(at: date.addingTimeInterval(-fraction * quarterOrbit))
+      return centers["Uranus"]! + (past["Miranda"]! - past["Uranus"]!)
+    }
+
+    precondition((trail.points.last! - reference(at: 1)).length < 0.001)
+    let oldMidpoint = (head + reference(at: 1.0 / 64)) / 2
+    let oldError = (oldMidpoint - eye).angle(to: reference(at: 0.5 / 64) - eye)!
+    for index in 1..<fractions.count where fractions[index - 1] < 1.0 / 64 {
+      let midpoint = (trail.points[index - 1] + trail.points[index]) / 2
+      let actual = reference(at: (fractions[index - 1] + fractions[index]) / 2)
+      precondition((midpoint - eye).angle(to: actual - eye)! < oldError / 5)
+    }
   }
 
   static func checkUnidentifiedRadarContacts() {

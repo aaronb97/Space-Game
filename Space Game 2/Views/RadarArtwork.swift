@@ -141,17 +141,12 @@ enum RadarArtwork {
 
   static func trail(_ trail: OrbitCatalog.Trail, radius: Float) -> SCNGeometry? {
     guard let head = trail.points.first, trail.points.count > 1 else { return nil }
-    var positions = trail.points.map { RadarView.vector($0 - head) }
-    // Solar orbit samples can be much farther apart than the near-body fade.
+    let positions = trail.points.map { RadarView.vector($0 - head) }
     let fadeDistance = 4 * radius
-    let firstLength = simd_length(positions[1])
-    if firstLength > fadeDistance {
-      positions.insert(positions[1] * (fadeDistance / firstLength), at: 1)
-    }
     let color = trail.destination.color
     let rgb = SIMD3<Float>(Float(color >> 16), Float((color >> 8) & 255), Float(color & 255)) / 255
-    let colors = positions.enumerated().map { index, position in
-      let age = 1 - Float(index) / Float(positions.count - 1)
+    let colors = zip(positions, OrbitCatalog.Trail.sampleFractions).map { position, fraction in
+      let age = 1 - Float(fraction)
       let near = min(1, simd_length(position) / fadeDistance)
       return SIMD4<Float>(rgb, 0.85 * pow(age * near, 3))
     }
