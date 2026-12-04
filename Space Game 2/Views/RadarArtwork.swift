@@ -55,6 +55,43 @@ enum RadarArtwork {
     return node
   }
 
+  static func outlineMaterial(color: UIColor) -> SCNMaterial {
+    let material = SCNMaterial()
+    material.diffuse.contents = color
+    material.lightingModel = .constant
+    material.cullMode = .front
+    material.transparency = 0.5
+    material.writesToDepthBuffer = false
+    // Expand the back faces in the view plane so the stroke keeps its width as the camera zooms.
+    material.shaderModifiers = [
+      .geometry: """
+      #pragma body
+      vec4 viewPosition = u_modelViewTransform * _geometry.position;
+      vec3 viewNormal = (u_normalTransform * vec4(_geometry.normal, 0.0)).xyz;
+      float depth = max(0.0, -viewPosition.z);
+      vec2 direction = depth * viewNormal.xy + viewPosition.xy * viewNormal.z;
+      float directionLength = length(direction);
+      if (directionLength > 0.0) {
+        float width = 0.004 * depth / u_projectionTransform[1][1];
+        vec2 offset = width * direction / directionLength;
+        _geometry.position += u_inverseModelViewTransform * vec4(offset, 0.0, 0.0);
+      }
+      """
+    ]
+    return material
+  }
+
+  static func addOutline(to node: SCNNode, material: SCNMaterial) {
+    guard let geometry = node.geometry, let shell = geometry.copy() as? SCNGeometry else { return }
+
+    shell.materials = Array(repeating: material, count: max(1, geometry.materials.count))
+    let outline = SCNNode(geometry: shell)
+    outline.name = "Silhouette outline"
+    outline.renderingOrder = 1
+    outline.castsShadow = false
+    node.addChildNode(outline)
+  }
+
   static func body(_ body: OrbitCatalog.Destination) -> SCNNode {
     let sphere = SCNSphere(radius: 1)
     sphere.segmentCount = 64
@@ -70,6 +107,7 @@ enum RadarArtwork {
     }
     sphere.materials = [material]
     let node = SCNNode(geometry: sphere)
+    addOutline(to: node, material: outlineMaterial(color: UIColor(body.color)))
     if body.type == "Star" {
       let diameter = 2 * solarHaloRadius
       let plane = SCNPlane(width: CGFloat(diameter), height: CGFloat(diameter))
@@ -137,7 +175,12 @@ enum RadarArtwork {
 }
 
 final class RadarRocket: SCNNode {
+  private static func hullColor(blue: Bool) -> UIColor {
+    UIColor(blue ? 0xd4d2bd : 0xd0cfdc)
+  }
+
   private let hullPivot = SCNNode()
+  private let hullOutline = RadarArtwork.outlineMaterial(color: RadarRocket.hullColor(blue: false))
   private var spinAngle: Float = 0
   private let model: SCNNode
   private var blue: Bool?
@@ -166,6 +209,12 @@ final class RadarRocket: SCNNode {
     let width = Float(size.width) / Float(RadarView.kilometersPerUnit)
     let height = Float(size.height) / Float(RadarView.kilometersPerUnit)
     simdScale = SIMD3(width / extent.x, height / spriteHeight, width / extent.z)
+    var meshes: [SCNNode] = []
+    model.enumerateChildNodes { node, _ in
+      if node.geometry != nil { meshes.append(node) }
+    }
+    for mesh in meshes { RadarArtwork.addOutline(to: mesh, material: hullOutline) }
+
     setBlue(false)
   }
 
@@ -183,10 +232,12 @@ final class RadarRocket: SCNNode {
   func setBlue(_ unlocked: Bool) {
     guard blue != unlocked else { return }
     blue = unlocked
+    let hullColor = Self.hullColor(blue: unlocked)
+    hullOutline.diffuse.contents = hullColor
     model.enumerateChildNodes { node, _ in
       for material in node.geometry?.materials ?? [] {
         switch material.name {
-        case "Hull": material.diffuse.contents = UIColor(unlocked ? 0xd4d2bd : 0xd0cfdc)
+        case "Hull": material.diffuse.contents = hullColor
         case "Window": material.diffuse.contents = UIColor(0x242429)
         case "Fins": material.diffuse.contents = UIColor(unlocked ? 0x0edbde : 0xea2332)
         default: continue
