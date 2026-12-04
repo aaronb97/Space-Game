@@ -1,0 +1,22 @@
+"Space Game 2/Other swift files/GameScene.swift"
+  s_b73a816c474c42::t_9e4e8b2b0cf765 764,766-769,771-774
+"Space Game 2/Views/RadarArtwork.swift"
+  s_b73a816c474c42::t_b215ba1fbd12ef 162-164,168
+  s_b73a816c474c42::t_20523f4368455f 33-42,67-69,88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a15485250de3ba49eff8f776d922368a770f3c25",
+  "prompts": {},
+  "sessions": {
+    "s_b73a816c474c42": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a242d5-2a76-7220-a4a0-d1fe7b77edd3",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
