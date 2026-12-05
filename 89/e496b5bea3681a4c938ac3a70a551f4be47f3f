@@ -1,0 +1,22 @@
+"Space Game 2/Views/RadarView.swift"
+  s_f3eb1b66ba10e3::t_aaafe03c52a755 196
+"Space Game 2/Views/RadarArtwork.swift"
+  s_f3eb1b66ba10e3::t_aaafe03c52a755 211,219-226
+  s_f3eb1b66ba10e3::t_73c507d8a54e6d 227
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "89e496b5bea3681a4c938ac3a70a551f4be47f3f",
+  "prompts": {},
+  "sessions": {
+    "s_f3eb1b66ba10e3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24652-9792-73b3-96c7-2a0ca899df3e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
