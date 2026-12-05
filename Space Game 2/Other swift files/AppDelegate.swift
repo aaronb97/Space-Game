@@ -65,11 +65,14 @@ enum BoostReminder {
 }
 
 extension UNUserNotificationCenter {
-  func scheduleNotification(_ identifier: String, title: String, after interval: TimeInterval) {
+  func scheduleNotification(
+    _ identifier: String, title: String, body: String = "", after interval: TimeInterval
+  ) {
     guard interval > 0 else { return }
 
     let content = UNMutableNotificationContent()
     content.title = title
+    content.body = body
     content.sound = .default
     let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
     add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))

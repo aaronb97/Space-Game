@@ -682,7 +682,8 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     ])
     // Adding a request with the same identifier replaces the pending arrival.
     notificationCenter.scheduleNotification(
-      arrivalNotification, title: "You have landed on \(flight.destination)",
+      arrivalNotification, title: "Journey complete!",
+      body: "You have landed on \(flight.destination)!",
       after: flight.arrivesAt.timeIntervalSince(now))
   }
 
