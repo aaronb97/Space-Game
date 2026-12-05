@@ -1,0 +1,26 @@
+tools/balance/Checks.swift
+  s_52c25bf1128c19::t_af4752f5ceaca7 7,239-280
+  s_52c25bf1128c19::t_043f19363c2976 281-282
+AGENTS.md
+  s_52c25bf1128c19::t_003c7805dd150d 10-12
+README.md
+  s_52c25bf1128c19::t_321504e1277f97 24
+"Space Game 2/Other swift files/GameProgress.swift"
+  s_52c25bf1128c19::t_16a764780b75c1 46-55,369-372,375-376
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a6e44c901b6d3732c7a99ca654ea1d4eb51ee3d5",
+  "prompts": {},
+  "sessions": {
+    "s_52c25bf1128c19": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24658-18b8-7433-9ad1-6bebb0c21734",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
