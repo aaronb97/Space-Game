@@ -2,6 +2,11 @@
 
 See the [code map](docs/code-map.md) for app entry points, subsystem locations, and checks.
 
+# Chat replies
+
+For coding tasks, use the installed Caveman skill in lite mode for chat replies
+unless I ask for normal mode.
+
 # Swift style
 
 - Write Swift code in the style produced by `swift-format`. After finishing Swift changes, run `swift-format format --recursive --in-place .` from the repository root and review the resulting diff.
