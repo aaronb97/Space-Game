@@ -21,7 +21,7 @@ Run `python3 tools/balance/run.py` from the repository root on a Mac with Swift 
 
 ## The map
 
-The map and radar update planet, moon, and rocket positions together each frame, targeting 60 frames per second. Orbit trails follow their bodies each frame and refresh their shape once per second. Launching locks in the arrival time, and the rocket moves toward the destination’s current surface as time passes. Early in a flight the launch site moves with the departure planet. Its influence fades to zero halfway through the trip. Rerouting sets a new fixed starting point at the rocket’s current position and calculates a new arrival time. A boost shortens the remaining time.
+The map and radar update planet, moon, and rocket positions together each frame, targeting 60 frames per second. Orbit trails follow their bodies each frame and refresh their shape once per second. Launching locks in the arrival time, and the rocket moves toward the destination’s current surface as time passes. Within a planetary system, the start point follows the departure body throughout the flight. Between systems, the influence of the moving departure body fades to zero halfway through the trip. Rerouting sets a new fixed starting point at the rocket’s current position and calculates a new arrival time. A boost shortens the remaining time.
 
 The 2D map projects the same orbits shown on the radar. Pinch to zoom, then drag with one finger once the flight panel hides to tilt the view. Twist with two fingers to roll the view. Double-tap the map while zoomed out to return to the default close-up. Trails extend back roughly a quarter of an orbit, with moons shown relative to their parent bodies.
 

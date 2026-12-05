@@ -43,13 +43,16 @@ struct Flight: Codable {
 
     let progress = fraction(at: date)
     var anchor = origin
-    if progress < 0.5, let departure, let departureCenter,
-      let departureCenterNow = centers[departure]
-    {
-      // Square smoothstep so the moving launch site still dominates at quarter progress.
-      let t = 2 * progress
-      let eased = t * t * (3 - 2 * t)
-      anchor = origin + (departureCenterNow - departureCenter) * (1 - eased * eased)
+    if let departure, let departureCenter, let departureCenterNow = centers[departure] {
+      let motion = departureCenterNow - departureCenter
+      if body.system == departureSystem {
+        anchor = origin + motion
+      } else if progress < 0.5 {
+        // Square smoothstep so the moving launch site still dominates at quarter progress.
+        let t = 2 * progress
+        let eased = t * t * (3 - 2 * t)
+        anchor = origin + motion * (1 - eased * eased)
+      }
     }
 
     let approach = center - anchor
@@ -363,14 +366,14 @@ struct GameProgress: Codable {
 
   @discardableResult
   mutating func advance(to date: Date) -> Bool {
-    guard let flight, date >= flight.arrivesAt,
-      let center = OrbitCatalog.positions(at: flight.arrivesAt)[flight.destination]
-    else {
+    guard let flight, date >= flight.arrivesAt else { return false }
+
+    let centers = OrbitCatalog.positions(at: flight.arrivesAt)
+    guard let pose = flight.pose(at: flight.arrivesAt, centers: centers) else {
       return false
     }
-    land(
-      at: flight.destination, approachFrom: flight.origin - center,
-      date: flight.arrivesAt)
+
+    land(at: flight.destination, approachFrom: pose.heading * -1, date: flight.arrivesAt)
     return true
   }
 

@@ -4,6 +4,7 @@ import Foundation
 struct Checks {
   static func main() throws {
     try checkFlightPositions()
+    checkLocalFlightPositions()
     checkOrbitTrails()
     checkUnidentifiedRadarContacts()
     // 23:59 UTC. Calendar and rolling rules disagree one minute later.
@@ -233,6 +234,50 @@ struct Checks {
     precondition(offline.advance(to: arrival.addingTimeInterval(86_400)))
     precondition(offline.dockDirection.vector == game.dockDirection.vector)
     precondition(offline.dockedAt == "Mercury" && offline.balance == 42)
+  }
+
+  static func checkLocalFlightPositions() {
+    let start = Date(timeIntervalSince1970: 20_000 * 86_400)
+    let startSky = Sky(at: start)
+    for (departure, destination) in [("Deimos", "Mars"), ("Phobos", "Deimos")] {
+      var game = GameProgress()
+      precondition(
+        game.setCourse(
+          to: departure, from: startSky.position(of: game, at: start), centers: startSky.centers,
+          orbitalMotion: startSky.motion, at: start))
+      let launch = game.flight!.arrivesAt
+      precondition(game.advance(to: launch))
+
+      let launchSky = Sky(at: launch)
+      let origin = launchSky.position(of: game, at: launch)
+      let offset = origin - launchSky.centers[departure]!
+      precondition(
+        game.setCourse(
+          to: destination, from: origin, centers: launchSky.centers,
+          orbitalMotion: launchSky.motion, at: launch))
+      let flight = game.flight!
+      let duration = flight.arrivesAt.timeIntervalSince(launch)
+      let radius = OrbitCatalog.byName[destination]!.radius
+      for sample in [0.25, 0.5, 0.75, 1.0] {
+        let date = launch.addingTimeInterval(duration * sample)
+        let sky = Sky(at: date)
+        let anchor = sky.centers[departure]! + offset
+        let center = sky.centers[destination]!
+        let approach = center - anchor
+        let surface = center - approach / approach.length * radius
+        let expected = anchor + (surface - anchor) * flight.fraction(at: date)
+        let position = sky.position(of: game, at: date)
+        precondition(
+          (position - expected).length < 0.001,
+          "Expected the flight from \(departure) to \(destination) to follow its launch site")
+      }
+
+      let arrival = flight.arrivesAt
+      let arrivalSky = Sky(at: arrival)
+      let touchdown = arrivalSky.position(of: game, at: arrival)
+      precondition(game.advance(to: arrival))
+      precondition((arrivalSky.position(of: game, at: arrival) - touchdown).length < 0.001)
+    }
   }
 
   static func checkBoostReminders() {
