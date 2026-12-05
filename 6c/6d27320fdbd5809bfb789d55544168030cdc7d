@@ -1,0 +1,25 @@
+docs/code-map.md
+  s_805289ca9148ef::t_d800270a070a8b 1-4,8,13,26,58,63,84,101
+  s_805289ca9148ef::t_35a624b282ce30 5-7,9-12,14-25,27-44,48-57,59,61-62,64-83,85-100,102-103
+  s_805289ca9148ef::t_96bba4e70e8932 45-47,60
+README.md
+  s_805289ca9148ef::t_d800270a070a8b 7-8
+AGENTS.md
+  s_805289ca9148ef::t_d800270a070a8b 1-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6c6d27320fdbd5809bfb789d55544168030cdc7d",
+  "prompts": {},
+  "sessions": {
+    "s_805289ca9148ef": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24649-cae4-7df3-a23e-1a5caacdfd3a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
