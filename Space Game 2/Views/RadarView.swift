@@ -193,6 +193,7 @@ final class RadarView: UIView {
     }
 
     rocket.setBlue(blue)
+    rocket.updateOutline(zoomFactor: zoomFactor)
     rocket.updateSpin(inFlight: docked == nil, boost: boost, elapsed: elapsed)
     rocket.simdPosition = focus
     let window = Self.tangent(to: direction, toward: front)

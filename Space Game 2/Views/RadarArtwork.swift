@@ -208,12 +208,22 @@ final class RadarRocket: SCNNode {
     model.enumerateChildNodes { node, _ in
       if node.geometry != nil { meshes.append(node) }
     }
+    hullOutline.transparency = 0
     for mesh in meshes { RadarArtwork.addOutline(to: mesh, material: hullOutline) }
 
     setBlue(false)
   }
 
   required init?(coder: NSCoder) { fatalError() }
+
+  func updateOutline(zoomFactor: Float) {
+    let fadeStart: Float = 1.25
+    let fadeEnd: Float = 2.5
+    let opacity = CGFloat(simd_clamp((zoomFactor - fadeStart) / (fadeEnd - fadeStart), 0, 1))
+    guard hullOutline.transparency != opacity else { return }
+
+    hullOutline.transparency = opacity
+  }
 
   func updateSpin(inFlight: Bool, boost: Float, elapsed: TimeInterval) {
     if inFlight {
