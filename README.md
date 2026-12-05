@@ -4,6 +4,8 @@ Space Game is an offline iOS game about delivering bricks across the solar syste
 
 The game is a long-form strategy puzzle about planning several deliveries ahead. A brick bound for Mars might pay for your next upgrade, but carrying it there may mean passing up another delivery along the way.
 
+The [code map](docs/code-map.md) lists app entry points, gameplay systems, and checks.
+
 ## Build
 
 The app supports iOS 15 and later, and uses Apple's SDK frameworks. Build the Xcode project from the command line:

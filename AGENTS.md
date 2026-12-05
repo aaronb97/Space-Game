@@ -1,3 +1,7 @@
+# Repository navigation
+
+See the [code map](docs/code-map.md) for app entry points, subsystem locations, and checks.
+
 # Swift style
 
 - Write Swift code in the style produced by `swift-format`. After finishing Swift changes, run `swift-format format --recursive --in-place .` from the repository root and review the resulting diff.
