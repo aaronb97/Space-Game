@@ -1,0 +1,49 @@
+tools/balance/Campaign.swift
+  s_bcb06a948218be::t_2ace531206e5e0 225,229
+"Space Game 2/Other swift files/BrickCatalog.swift"
+  s_bcb06a948218be::t_892da0e8859547 90-91
+tools/balance/Checks.swift
+  s_bcb06a948218be::t_892da0e8859547 7,209-219,221-229,246,269,277-282,284-286,294-312,323-342,358-380
+  s_bcb06a948218be::t_901c8b4200d0cd 313,343-357
+  s_bcb06a948218be::t_dfe58a3542bbe9 106,314-322
+  s_bcb06a948218be::t_e42c3a58a85cec 381-382
+"Space Game 2/Other swift files/Utility.swift"
+  s_bcb06a948218be::t_dfe58a3542bbe9 78
+  s_bcb06a948218be::t_2ace531206e5e0 23-31,33,74-77,79-85
+"Space Game 2/Other swift files/GameProgress.swift"
+  s_bcb06a948218be::t_2ace531206e5e0 89-90
+  s_bcb06a948218be::t_892da0e8859547 18-21,134-137,146-147,150-151,447-448,452,534-535,751-754
+  s_bcb06a948218be::t_82177c4dc888c8 6-17,22-38,49-65,73,103-108,138-143,148,153,320,347,372-383,446,455,465,481,526-527,532-533,536-546,742,744,746-750,755-759
+  s_bcb06a948218be::t_dfe58a3542bbe9 39-48,93,113,445,449-450
+"Space Game 2/Other swift files/GameScene.swift"
+  s_bcb06a948218be::t_dfe58a3542bbe9 625-626,827,1148-1149,1184
+  s_bcb06a948218be::t_892da0e8859547 624
+  s_bcb06a948218be::t_2ace531206e5e0 278,479-480,482,492,505,589,593,611-615,630,846,854
+"Space Game 2/Views/ConsoleView.swift"
+  s_bcb06a948218be::t_dfe58a3542bbe9 205,209,217
+  s_bcb06a948218be::t_2ace531206e5e0 4,75-77,208,215
+  s_bcb06a948218be::t_a2101af236b514 78
+  s_bcb06a948218be::t_892da0e8859547 91-92
+tools/balance/main.swift
+  s_bcb06a948218be::t_2ace531206e5e0 66
+tools/balance/run.py
+  s_bcb06a948218be::t_892da0e8859547 17
+README.md
+  s_bcb06a948218be::t_892da0e8859547 24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b4d562f5a83fd97515e6a67ba782ab8eea664be3",
+  "prompts": {},
+  "sessions": {
+    "s_bcb06a948218be": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24e2d-7c54-7031-ba79-e6cd655efb8e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
