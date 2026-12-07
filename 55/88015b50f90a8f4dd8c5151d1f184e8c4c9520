@@ -1,0 +1,35 @@
+README.md
+  s_bcb06a948218be::t_feb749729c17d5 24
+tools/balance/Campaign.swift
+  s_bcb06a948218be::t_feb749729c17d5 117
+AGENTS.md
+  s_bcb06a948218be::t_7957b1de4d6d84 11-15
+docs/code-map.md
+  s_bcb06a948218be::t_feb749729c17d5 30
+tools/balance/Checks.swift
+  s_bcb06a948218be::t_feb749729c17d5 195,202-204,206,219,221,249-250,252,256,301-309,360-361,365-367
+  s_bcb06a948218be::t_f1d3ea6da2bf00 231-243,400-403
+  s_bcb06a948218be::t_55baf15553d7c1 274-276,310-312
+  s_bcb06a948218be::t_a7b3ac436f017a 298
+"Space Game 2/Other swift files/GameScene.swift"
+  s_bcb06a948218be::t_feb749729c17d5 489-490
+"Space Game 2/Other swift files/GameProgress.swift"
+  s_bcb06a948218be::t_f1d3ea6da2bf00 29,745
+  s_bcb06a948218be::t_feb749729c17d5 58,60,84,91,98,101,116-118,444,448,729,732,738-744,746-749
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5588015b50f90a8f4dd8c5151d1f184e8c4c9520",
+  "prompts": {},
+  "sessions": {
+    "s_bcb06a948218be": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24e2d-7c54-7031-ba79-e6cd655efb8e",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "aaronbecker <aaron9becker7@gmail.com>"
+    }
+  }
+}
