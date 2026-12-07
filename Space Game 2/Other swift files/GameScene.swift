@@ -275,7 +275,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     }
     switch panel {
     case .flight:
-      consoleHeight.constant = 225
+      consoleHeight.constant = consoleView.clockLeadLabel.isHidden ? 225 : 252
       consoleBottom.constant = -25
     case .course:
       consoleHeight.constant = min(375, view.bounds.height * 0.54)
@@ -476,9 +476,10 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
   private func refresh(at now: Date, updateStatus: Bool, animationDuration: TimeInterval = 0) {
     let arrived = progress.advance(to: now)
-    centers = OrbitCatalog.positions(at: now)
+    let universeDate = progress.universeDate(at: now)
+    centers = OrbitCatalog.positions(at: universeDate)
     if updateStatus || arrived {
-      orbitalMotion = OrbitCatalog.orbitalMotion(at: now)
+      orbitalMotion = OrbitCatalog.orbitalMotion(at: universeDate)
     }
 
     let cargoDayChanged =
@@ -488,7 +489,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     if let flight = progress.flight, let pose = flight.pose(at: now, centers: centers) {
       (shipPosition, shipHeading) = pose
       if shipHeading.vector != .zero && animationDuration > 0 && radarBlend < 1 {
-        moveStarfield(speed: flight.speed, elapsed: animationDuration)
+        moveStarfield(speed: flight.physicalSpeed, elapsed: animationDuration)
       }
     } else if let planet = currentPlanet,
       let center = centers[progress.dockedAt]
@@ -501,7 +502,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     if arrived || cargoDayChanged || cargoExpired { progress.save() }
     if arrived { reportArrival() }
     if updateStatus || arrived {
-      let radarChanged = refreshRadar(at: now)
+      let radarChanged = refreshRadar(at: universeDate)
       if panel == .course {
         if radarChanged {
           consoleView.reloadDestinations(preserveSelection: true)
@@ -585,20 +586,11 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
   func boostFlight() {
     let now = gameDate
     refresh(at: now, updateStatus: true)
-    guard let previous = progress.flight, let bonus = progress.claimBoost(at: now) else { return }
+    guard let previous = progress.flight, progress.claimBoost(at: now) != nil else { return }
     successFeedback.notificationOccurred(.success)
     progress.save()
     scheduleFlightNotifications()
-    let multiplier = 1 + bonus
-    let message: String
-    switch multiplier {
-    case 2: message = "Speed doubled"
-    case 3: message = "Speed tripled"
-    default:
-      let formatted = multiplier.formatted(.number.precision(.fractionLength(0...2)))
-      message = "Speed boosted by \(formatted)x"
-    }
-    consoleView.setNotification(message)
+    consoleView.setNotification("Boost applied")
     updateConsole(at: now, boostedFrom: previous)
   }
 
@@ -616,6 +608,11 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
   }
 
   private func updateConsole(at now: Date, boostedFrom previous: Flight? = nil) {
+    let leadText = solarSystemLeadText(progress.universeLead(at: now))
+    consoleView.clockLeadLabel.text = leadText
+    consoleView.clockLeadLabel.isHidden = leadText == nil
+    if panel == .flight { consoleHeight.constant = leadText == nil ? 225 : 252 }
+
     if let flight = progress.flight {
       if let previous, !UIAccessibility.isReduceMotionEnabled {
         func eta(_ flight: Flight, at date: Date) -> OdometerReading {
@@ -624,11 +621,13 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         }
         boostTickerStartedAt = CACurrentMediaTime()
         let end = now.addingTimeInterval(BoostTickerTiming.duration)
-        consoleView.speedLabel.display(.speed(flight.speed), rollingFrom: .speed(previous.speed))
+        consoleView.speedLabel.display(
+          .speed(flight.physicalSpeed), rollingFrom: .speed(previous.physicalSpeed),
+          increasing: flight.physicalSpeed >= previous.physicalSpeed)
         consoleView.timeToDestLabel.display(
           eta(flight, at: end), rollingFrom: eta(previous, at: now), increasing: false)
       } else if boostTickerStartedAt == nil {
-        consoleView.speedLabel.display(.speed(flight.speed))
+        consoleView.speedLabel.display(.speed(flight.physicalSpeed))
       }
     } else {
       boostTickerStartedAt = nil
@@ -825,7 +824,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
         if self.panel == .cargo { self.refreshCargo() }
         self.consoleView.setNotification("Added \(amount) space money")
       }
-      let speed = UIAction(title: "Double speed") { [weak self] _ in
+      let speed = UIAction(title: "Halve remaining flight time") { [weak self] _ in
         self?.doubleFlightSpeed()
       }
       let hour = UIAction(title: "Advance by one hour") { [weak self] _ in
@@ -844,7 +843,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
       let now = gameDate
       refresh(at: now, updateStatus: true)
       guard let previous = progress.flight, progress.doubleDebugSpeed(at: now) else {
-        if panel == .flight { consoleView.setNotification("Set a course before doubling speed") }
+        if panel == .flight { consoleView.setNotification("Set a course before boosting") }
         return
       }
 
@@ -852,7 +851,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
       scheduleFlightNotifications()
       if panel == .course { consoleView.refreshSelectedPlanet() }
       if panel == .flight {
-        consoleView.setNotification("Speed doubled")
+        consoleView.setNotification("Boost applied")
         updateConsole(at: now, boostedFrom: previous)
       } else {
         updateConsole(at: now)
@@ -1146,8 +1145,8 @@ extension GameScene {
       case .cargo: title = "Cargo bay"
       case .radar: title = "Radar"
       case .engine: title = "Engine"
-      case .directionalSpeedBonus: title = "Directional speed bonus"
-      case .speedBoost: title = "Speed boost"
+      case .directionalSpeedBonus: title = "Directional drive bonus"
+      case .speedBoost: title = "Flight boost"
       case .rerolls: title = "Rerolls"
       case .flotationDevice: title = "Flotation device"
       }
@@ -1182,7 +1181,7 @@ extension GameScene {
     case .engine:
       let current = formatSpeed(GameProgress.engineSpeed(level: level))
       let next = formatSpeed(GameProgress.engineSpeed(level: nextLevel))
-      return "Next upgrade: increase base speed from \(current) to \(next)"
+      return "Next upgrade: increase base drive speed from \(current) to \(next)"
     case .directionalSpeedBonus:
       let current = GameProgress.directionalBonusMultiplier(level: level).formatted()
       let next = GameProgress.directionalBonusMultiplier(level: nextLevel).formatted()

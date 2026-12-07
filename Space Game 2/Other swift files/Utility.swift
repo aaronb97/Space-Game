@@ -20,10 +20,17 @@ struct FormattedMeasurement {
   var text: String { number + " " + unit }
 
   static func speed(_ value: Double) -> Self {
-    if value >= 1.079e8 {
-      return Self(
-        number: String(format: "%.1f", value / 1.079e9), unit: "times light speed", lastPlace: 8)
+    let percent = 100 * (value / Flight.lightSpeed)
+    if percent >= 10 {
+      let number: String
+      if percent > 99.99 {
+        number = ">99.99%"
+      } else {
+        number = String(format: percent >= 99.9 ? "%.2f%%" : "%.1f%%", percent)
+      }
+      return Self(number: number, unit: "of light speed", lastPlace: percent >= 99.9 ? 5 : 6)
     }
+
     let km = kilometers(value)
     return Self(number: km.number, unit: km.unit + " / hour", lastPlace: km.lastPlace)
   }
@@ -63,4 +70,16 @@ struct TimePart {
 func formatTime(_ seconds: Int) -> String {
   let parts = TimePart.visible(in: seconds)
   return parts.isEmpty ? "< 1 minute" : parts.map { "\($0.value)\($0.unit)" }.joined(separator: " ")
+}
+
+func solarSystemLeadText(_ lead: TimeInterval) -> String? {
+  guard lead >= 1 else { return nil }
+  let seconds = Int(lead)
+  let elapsed = formatFlightInterval(TimeInterval(seconds))
+  return "Solar system is \(elapsed) ahead"
+}
+
+func formatFlightInterval(_ duration: TimeInterval) -> String {
+  let seconds = Int(ceil(duration))
+  return seconds < 60 ? "\(seconds)s" : formatTime(seconds)
 }

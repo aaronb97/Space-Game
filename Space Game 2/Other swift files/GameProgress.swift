@@ -3,6 +3,66 @@ import Foundation
 struct Flight: Codable {
   static let boostCooldown: TimeInterval = 8 * 3_600
 
+  static let lightSpeed = 299_792.458 * 3_600  // km per hour
+
+  // Player time sets the deadline. For a straight coast, universe duration is
+  // hypot(player duration, distance / c). The target moves during that interval.
+  struct Coast: Codable {
+    let startedAt: Date
+    let origin: SpacePoint
+    let landing: SpacePoint
+    let heading: SpacePoint
+    let leadAtArrival: TimeInterval
+    let physicalSpeed: Double
+
+    init(
+      from origin: SpacePoint, to body: OrbitCatalog.Destination, at start: Date,
+      universeDate: Date, arrivesAt: Date
+    ) {
+      self.origin = origin
+      startedAt = start
+      let duration = arrivesAt.timeIntervalSince(start)
+      var lead = 0.0
+      var endpoint = origin
+      var direction = SpacePoint(0, -1, 0)
+      var distance = 0.0
+      // Orbital speeds are far below c, so iterating the arrival date converges rapidly.
+      for _ in 0..<12 {
+        let arrival = universeDate.addingTimeInterval(duration + lead)
+        let center = OrbitCatalog.positions(at: arrival)[body.name]!
+        let approach = center - origin
+        direction = approach.length > 0 ? approach / approach.length : SpacePoint(0, -1, 0)
+        endpoint = center - direction * body.radius
+        distance = (endpoint - origin).length
+        let lightSeconds = distance / (Flight.lightSpeed / 3_600)
+        // Rationalized subtraction retains even subsecond leads on slow flights.
+        var next = lightSeconds * (lightSeconds / (hypot(duration, lightSeconds) + duration))
+        // At extreme boosts, Date can round a massive ship's arrival onto the light cone.
+        let lightArrival = universeDate.addingTimeInterval(lightSeconds)
+        if universeDate.addingTimeInterval(duration + next) <= lightArrival {
+          let afterLight = Date(
+            timeIntervalSinceReferenceDate:
+              lightArrival.timeIntervalSinceReferenceDate.nextUp)
+          next = afterLight.timeIntervalSince(universeDate) - duration
+        }
+
+        let converged = universeDate.addingTimeInterval(duration + next) == arrival
+        lead = next
+        if converged { break }
+      }
+
+      landing = endpoint
+      heading = direction
+      leadAtArrival = lead
+      physicalSpeed = min(Flight.lightSpeed.nextDown, distance / (duration + lead) * 3_600)
+    }
+
+    func fraction(at date: Date, arrivingAt arrival: Date) -> Double {
+      min(1, max(0, date.timeIntervalSince(startedAt) / arrival.timeIntervalSince(startedAt)))
+    }
+  }
+
+  var coast: Coast?
   let destination: String
   let origin: SpacePoint
   let departure: String?
@@ -10,6 +70,7 @@ struct Flight: Codable {
   var startedAt: Date
   var arrivesAt: Date
   var progressAtStart = 0.0
+  // Drive speed in km per ship hour, stored under the original save key.
   var speed: Double
   let departureSystem: String
 
@@ -25,9 +86,11 @@ struct Flight: Codable {
     #endif
   }
 
+  var physicalSpeed: Double { coast?.physicalSpeed ?? speed / hypot(1, speed / Self.lightSpeed) }
+
   var boostAvailableAt: Date { boostCooldownStart.addingTimeInterval(Self.boostCooldown) }
 
-  func fraction(at date: Date) -> Double {
+  private func legacyFraction(at date: Date) -> Double {
     let duration = arrivesAt.timeIntervalSince(startedAt)
     guard duration > 0 else { return 1 }
     let fraction = min(1, max(0, date.timeIntervalSince(startedAt) / duration))
@@ -37,11 +100,17 @@ struct Flight: Codable {
   func pose(at date: Date, centers: [String: SpacePoint]) -> (
     position: SpacePoint, heading: SpacePoint
   )? {
+    if let coast {
+      let t = coast.fraction(at: date, arrivingAt: arrivesAt)
+      return (coast.origin + (coast.landing - coast.origin) * t, coast.heading)
+    }
+
+    // Recover the last plotted position when upgrading an older in-flight save.
     guard let center = centers[destination], let body = OrbitCatalog.byName[destination] else {
       return nil
     }
 
-    let progress = fraction(at: date)
+    let progress = legacyFraction(at: date)
     var anchor = origin
     if let departure, let departureCenter, let departureCenterNow = centers[departure] {
       let motion = departureCenterNow - departureCenter
@@ -62,24 +131,29 @@ struct Flight: Codable {
     return (anchor + (surface - anchor) * progress, heading)
   }
 
-  mutating func boost(at date: Date, multiplier: Double) {
-    progressAtStart = fraction(at: date)
+  mutating func boost(
+    at date: Date, multiplier: Double, universeDate: Date,
+    keepCooldown: Bool = false
+  ) {
+    let body = OrbitCatalog.byName[destination]!
+    let centers = coast == nil ? OrbitCatalog.positions(at: universeDate) : [:]
+    let position = pose(at: date, centers: centers)!.position
+    #if DEBUG
+      let oldCooldown = boostCooldownStart
+    #endif
     let remaining = arrivesAt.timeIntervalSince(date)
     startedAt = date
-    arrivesAt = date.addingTimeInterval(remaining / multiplier)
+    arrivesAt = max(
+      date.addingTimeInterval(remaining / multiplier),
+      Date(timeIntervalSinceReferenceDate: date.timeIntervalSinceReferenceDate.nextUp))
     speed *= multiplier
+    coast = Coast(
+      from: position, to: body, at: date, universeDate: universeDate, arrivesAt: arrivesAt)
     #if DEBUG
-      debugBoostCooldownStart = nil
+      debugBoostCooldownStart = keepCooldown ? oldCooldown : nil
     #endif
   }
 
-  #if DEBUG
-    mutating func doubleDebugSpeed(at date: Date) {
-      let cooldownStart = boostCooldownStart
-      boost(at: date, multiplier: 2)
-      debugBoostCooldownStart = cooldownStart
-    }
-  #endif
 }
 
 enum ShipUpgrade: String, CaseIterable, Codable {
@@ -243,6 +317,7 @@ struct GameProgress: Codable {
   private(set) var cargo: [CargoBrick] = []
   private var upgrades: [ShipUpgrade: Int] = [:]
   private var deliveries: [String: Int] = [:]
+  private var bankedClockLead: TimeInterval?
   private var latestCargoDay: Int?
   private var boostUsedThrough: Int?
   private var dailyOffer: DailyCargoOffer?
@@ -269,7 +344,7 @@ struct GameProgress: Codable {
 
     mutating func doubleDebugSpeed(at date: Date) -> Bool {
       guard let flight, flight.startedAt <= date, date < flight.arrivesAt else { return false }
-      self.flight?.doubleDebugSpeed(at: date)
+      applyBoost(at: date, multiplier: 2, keepCooldown: true)
       return true
     }
 
@@ -292,6 +367,18 @@ struct GameProgress: Codable {
     #else
       return realDate
     #endif
+  }
+
+  func universeLead(at date: Date) -> TimeInterval {
+    var lead = bankedClockLead ?? 0
+    if let flight, let coast = flight.coast {
+      lead += coast.leadAtArrival * coast.fraction(at: date, arrivingAt: flight.arrivesAt)
+    }
+    return lead
+  }
+
+  func universeDate(at playerDate: Date) -> Date {
+    playerDate.addingTimeInterval(universeLead(at: playerDate))
   }
 
   var departureSystem: String {
@@ -355,10 +442,17 @@ struct GameProgress: Codable {
     else { return false }
     let departure = flight == nil ? dockedAt : nil
     let system = departureSystem
+    let lead = universeLead(at: date)
+    let arrival = date.addingTimeInterval(course.duration)
+    let coast = Flight.Coast(
+      from: position, to: OrbitCatalog.byName[destination]!,
+      at: date, universeDate: date.addingTimeInterval(lead), arrivesAt: arrival)
+    bankedClockLead = lead
     flight = Flight(
+      coast: coast,
       destination: destination, origin: position, departure: departure,
       departureCenter: departure.flatMap { centers[$0] }, startedAt: date,
-      arrivesAt: date.addingTimeInterval(course.duration),
+      arrivesAt: arrival,
       speed: course.speed, departureSystem: system)
     markBoostDay(OrbitCatalog.day(containing: date))
     return true
@@ -368,7 +462,7 @@ struct GameProgress: Codable {
   mutating func advance(to date: Date) -> Bool {
     guard let flight, date >= flight.arrivesAt else { return false }
 
-    let centers = OrbitCatalog.positions(at: flight.arrivesAt)
+    let centers = OrbitCatalog.positions(at: universeDate(at: flight.arrivesAt))
     guard let pose = flight.pose(at: flight.arrivesAt, centers: centers) else {
       return false
     }
@@ -384,6 +478,7 @@ struct GameProgress: Codable {
     dockDirection = magnitude > 0 ? difference / magnitude : SpacePoint(0, 1, 0)
     dockedAt = destination
     visited.insert(dockedAt)
+    bankedClockLead = universeLead(at: date)
     flight = nil
     markBoostDay(OrbitCatalog.day(containing: date))
   }
@@ -428,13 +523,25 @@ struct GameProgress: Codable {
     at date: Date, cooldown: TimeInterval? = Flight.boostCooldown, bonusScale: Double = 1
   ) -> Double? {
     guard canBoost(at: date, cooldown: cooldown) else { return nil }
-    let sednaCount = cargo.lazy.filter { $0.definition.rule == .reducesBoost }.count
-    let mercuryCount = cargo.lazy.filter { $0.definition.rule == .increasesBoost }.count
-    let baseBonus = (Self.baseBoostMultiplier(level: level(.speedBoost)) - 1) * bonusScale
-    let bonus = baseBonus * pow(0.5, Double(sednaCount)) + 0.25 * Double(mercuryCount)
-    flight?.boost(at: date, multiplier: 1 + bonus)
+    let bonus = boostBonus(scale: bonusScale)
+    applyBoost(at: date, multiplier: 1 + bonus)
     markBoostDay(OrbitCatalog.day(containing: date))
     return bonus
+  }
+
+  private mutating func applyBoost(at date: Date, multiplier: Double, keepCooldown: Bool = false) {
+    let lead = universeLead(at: date)
+    flight?.boost(
+      at: date, multiplier: multiplier, universeDate: date.addingTimeInterval(lead),
+      keepCooldown: keepCooldown)
+    bankedClockLead = lead
+  }
+
+  func boostBonus(scale: Double = 1) -> Double {
+    let sednaCount = cargo.lazy.filter { $0.definition.rule == .reducesBoost }.count
+    let mercuryCount = cargo.lazy.filter { $0.definition.rule == .increasesBoost }.count
+    let baseBonus = (Self.baseBoostMultiplier(level: level(.speedBoost)) - 1) * scale
+    return baseBonus * pow(0.5, Double(sednaCount)) + 0.25 * Double(mercuryCount)
   }
 
   private mutating func markBoostDay(_ day: Int) {
@@ -632,10 +739,24 @@ struct GameProgress: Codable {
     }
   }
 
-  static func load(from defaults: UserDefaults = .standard) -> Self {
+  static func load(from defaults: UserDefaults = .standard, at realDate: Date = Date()) -> Self {
     guard let data = defaults.data(forKey: saveKey),
-      let progress = try? JSONDecoder().decode(Self.self, from: data)
+      var progress = try? JSONDecoder().decode(Self.self, from: data)
     else { return Self() }
+    if var flight = progress.flight, flight.coast == nil {
+      let now = max(flight.startedAt, progress.gameDate(at: realDate))
+      if now >= flight.arrivesAt {
+        progress.advance(to: now)
+      } else if let body = OrbitCatalog.byName[flight.destination],
+        let pose = flight.pose(at: now, centers: OrbitCatalog.positions(at: now))
+      {
+        flight.coast = Flight.Coast(
+          from: pose.position, to: body, at: now,
+          universeDate: now, arrivesAt: flight.arrivesAt)
+        progress.flight = flight
+      }
+      progress.save(in: defaults)
+    }
     return progress
   }
 }

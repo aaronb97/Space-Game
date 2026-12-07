@@ -58,13 +58,12 @@ func run(_ config: Experiment) throws {
       let offerSeed = streams.next()
       for profile in config.profiles {
         let visits = profile.visits(start: start, days: config.days, seed: attendanceSeed)
-          .map { (date: $0, sky: Sky(at: $0)) }
         for boost in config.boostIntervals {
           for brick in config.brickIntervals {
             var campaign = Campaign(config: config, boost: boost, brick: brick)
             var offers = SeededRandom(state: offerSeed)
             for visit in visits {
-              campaign.visit(at: visit.date, sky: visit.sky, seed: offers.next())
+              campaign.visit(at: visit, seed: offers.next())
             }
             // Offline flight completes at its ETA. Sales require an attended session.
             campaign.arrive(by: cutoff)

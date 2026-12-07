@@ -4,6 +4,7 @@ import Foundation
 struct Checks {
   static func main() throws {
     try checkFlightPositions()
+    try checkRelativisticFlights()
     checkLocalFlightPositions()
     checkOrbitTrails()
     checkUnidentifiedRadarContacts()
@@ -102,7 +103,7 @@ struct Checks {
     var calendar = FreightClock(.daily)
     precondition(calendar.period(at: midnight) == calendar.period(at: launch) + 1)
     print(
-      "Passed orbit, flight, radar, save compatibility, boost, cargo, payout, purchase and missed-window checks."
+      "Passed orbit, relativistic flight, clock, radar, save compatibility, boost, cargo and progression checks."
     )
   }
 
@@ -205,10 +206,27 @@ struct Checks {
     precondition(position(250).vector.x == 415)
     precondition(position(1000).vector.x == 1180)
 
-    var boosted = flight
-    boosted.boost(at: quarter, multiplier: 2)
+    let defaults = UserDefaults(suiteName: "spaceGame.tests.\(UUID())")!
+    #if DEBUG
+      let key = "spaceGame.brickDelivery.dev.v2"
+    #else
+      let key = "spaceGame.brickDelivery.v2"
+    #endif
+    defer { defaults.removeObject(forKey: key) }
+    defaults.set(Data(save.utf8), forKey: key)
+    let migrated = GameProgress.load(from: defaults, at: quarter)
+    let realCenters = OrbitCatalog.positions(at: quarter)
+    let oldPose = flight.pose(at: quarter, centers: realCenters)!
     precondition(
-      boosted.pose(at: quarter, centers: centers)!.position.vector == position(250).vector)
+      migrated.flight!.pose(at: quarter, centers: realCenters)!.position.vector
+        == oldPose.position.vector)
+    precondition(migrated.flight!.arrivesAt == flight.arrivesAt)
+    precondition(migrated.flight!.boostAvailableAt == flight.boostAvailableAt)
+    precondition(migrated.universeLead(at: quarter) == 0)
+    let later = quarter.addingTimeInterval(100)
+    let reloaded = GameProgress.load(from: defaults, at: later)
+    precondition(reloaded.universeLead(at: later) == migrated.universeLead(at: later))
+    precondition(reloaded.universeLead(at: later) > 0)
 
     centers["Mercury"] = SpacePoint(100_000, 50_000, 25)
     let turn = position(250)
@@ -225,7 +243,7 @@ struct Checks {
     precondition(restored.flight!.arrivesAt == rerouted.arrivesAt)
 
     let arrival = rerouted.arrivesAt
-    let sky = Sky(at: arrival)
+    let sky = Sky(at: game.universeDate(at: arrival))
     let landingPoint = sky.position(of: game, at: arrival)
     var offline = game
     precondition(!game.advance(to: arrival.addingTimeInterval(-1)))
@@ -248,36 +266,118 @@ struct Checks {
       let launch = game.flight!.arrivesAt
       precondition(game.advance(to: launch))
 
-      let launchSky = Sky(at: launch)
+      let launchSky = Sky(at: game.universeDate(at: launch))
       let origin = launchSky.position(of: game, at: launch)
-      let offset = origin - launchSky.centers[departure]!
       precondition(
         game.setCourse(
           to: destination, from: origin, centers: launchSky.centers,
           orbitalMotion: launchSky.motion, at: launch))
       let flight = game.flight!
       let duration = flight.arrivesAt.timeIntervalSince(launch)
-      let radius = OrbitCatalog.byName[destination]!.radius
-      for sample in [0.25, 0.5, 0.75, 1.0] {
+      let arrival = flight.arrivesAt
+      let arrivalSky = Sky(at: game.universeDate(at: arrival))
+      let touchdown = arrivalSky.position(of: game, at: arrival)
+      let surfaceDistance = (touchdown - arrivalSky.centers[destination]!).length
+      precondition(abs(surfaceDistance - OrbitCatalog.byName[destination]!.radius) < 0.001)
+      for sample in [0.25, 0.5, 0.75] {
         let date = launch.addingTimeInterval(duration * sample)
-        let sky = Sky(at: date)
-        let anchor = sky.centers[departure]! + offset
-        let center = sky.centers[destination]!
-        let approach = center - anchor
-        let surface = center - approach / approach.length * radius
-        let expected = anchor + (surface - anchor) * flight.fraction(at: date)
-        let position = sky.position(of: game, at: date)
-        precondition(
-          (position - expected).length < 0.001,
-          "Expected the flight from \(departure) to \(destination) to follow its launch site")
+        let sky = Sky(at: game.universeDate(at: date))
+        let expected = origin + (touchdown - origin) * sample
+        precondition((sky.position(of: game, at: date) - expected).length < 0.001)
       }
 
-      let arrival = flight.arrivesAt
-      let arrivalSky = Sky(at: arrival)
-      let touchdown = arrivalSky.position(of: game, at: arrival)
       precondition(game.advance(to: arrival))
       precondition((arrivalSky.position(of: game, at: arrival) - touchdown).length < 0.001)
     }
+  }
+
+  static func checkRelativisticFlights() throws {
+    precondition(solarSystemLeadText(0.999999) == nil)
+    precondition(solarSystemLeadText(1) == "Solar system is 1s ahead")
+    precondition(solarSystemLeadText(1.99) == "Solar system is 1s ahead")
+    precondition(FormattedMeasurement.speed(Flight.lightSpeed * 0.6).text == "60.0% of light speed")
+    precondition(
+      FormattedMeasurement.speed(Flight.lightSpeed.nextDown).text == ">99.99% of light speed")
+
+    let start = Date(timeIntervalSince1970: 20_000 * 86_400)
+    let sun = OrbitCatalog.byName["The Sun"]!
+    let origin = SpacePoint(Flight.lightSpeed * 0.75 + sun.radius, 0, 0)
+    for (seconds, speed, lead) in [
+      (3600.0, 0.6, 900.0), (1800.0, 1.5 / hypot(1, 1.5), 1800 * (hypot(1, 1.5) - 1)),
+    ] {
+      let coast = Flight.Coast(
+        from: origin, to: sun, at: start, universeDate: start,
+        arrivesAt: start.addingTimeInterval(seconds))
+      precondition(abs(coast.physicalSpeed / Flight.lightSpeed - speed) < 1e-12)
+      precondition(abs(coast.leadAtArrival - lead) < 1e-8)
+    }
+
+    // Even a year of light travel compressed into one player second stays subluminal.
+    let lightYear = Flight.lightSpeed * 24 * 365.25
+    let fast = Flight.Coast(
+      from: SpacePoint(lightYear + sun.radius, 0, 0), to: sun,
+      at: start, universeDate: start, arrivesAt: start.addingTimeInterval(0.01))
+    let coordinateDuration = start.addingTimeInterval(0.01 + fast.leadAtArrival).timeIntervalSince(
+      start)
+    precondition(lightYear / coordinateDuration * 3600 < Flight.lightSpeed)
+
+    var game = GameProgress()
+    let sky = Sky(at: start)
+    let point = sky.position(of: game, at: start)
+    precondition(
+      game.setCourse(
+        to: "Sedna", from: point, centers: sky.centers, orbitalMotion: [:],
+        at: start, engineScale: 0.75 * Flight.lightSpeed / game.departureSpeed))
+    let ready = start.addingTimeInterval(Flight.boostCooldown)
+    let before = game.flight!
+    let lead = game.universeLead(at: ready)
+    let position = before.pose(at: ready, centers: [:])!.position
+    precondition(lead > 1 && !game.canBoost(at: ready.addingTimeInterval(-1)))
+    precondition(game.claimBoost(at: ready) == 1)
+    precondition(game.universeLead(at: ready) == lead)
+    precondition(game.flight!.pose(at: ready, centers: [:])!.position.vector == position.vector)
+    precondition(
+      abs(
+        game.flight!.arrivesAt.timeIntervalSince(ready) - before.arrivesAt.timeIntervalSince(ready)
+          / 2) < 1e-6)
+    var repeated = game
+    for _ in 0..<36 {
+      precondition(repeated.claimBoost(at: ready, cooldown: 0) == 1)
+      precondition(repeated.flight!.physicalSpeed < Flight.lightSpeed)
+      precondition(repeated.universeLead(at: ready) == lead)
+    }
+    precondition(repeated.flight!.physicalSpeed > Flight.lightSpeed * 0.9999)
+    #if DEBUG
+      var debug = game
+      let cooldown = debug.flight!.boostAvailableAt
+      precondition(debug.doubleDebugSpeed(at: ready))
+      precondition(
+        debug.flight!.boostAvailableAt == cooldown && debug.universeLead(at: ready) == lead)
+    #endif
+
+    let turn = ready.addingTimeInterval(60)
+    let turnSky = Sky(at: game.universeDate(at: turn))
+    let turnLead = game.universeLead(at: turn)
+    let turnPosition = turnSky.position(of: game, at: turn)
+    precondition(
+      game.setCourse(
+        to: "Eris", from: turnPosition, centers: turnSky.centers,
+        orbitalMotion: turnSky.motion, at: turn))
+    precondition(game.universeLead(at: turn) == turnLead)
+    let flight = game.flight!
+    let arrival = flight.arrivesAt
+    let coast = flight.coast!
+    let worldDuration = game.universeDate(at: arrival).timeIntervalSince(
+      game.universeDate(at: turn))
+    let kmPerHour = (coast.landing - turnPosition).length / worldDuration * 3600
+    precondition(kmPerHour < Flight.lightSpeed && abs(kmPerHour - flight.physicalSpeed) < 1)
+    let finalLead = game.universeLead(at: arrival)
+    let tomorrow = arrival.addingTimeInterval(86400)
+    var offline = try JSONDecoder().decode(GameProgress.self, from: JSONEncoder().encode(game))
+    precondition(game.advance(to: arrival) && offline.advance(to: tomorrow))
+    precondition(game.universeLead(at: tomorrow) == finalLead)
+    precondition(offline.universeLead(at: tomorrow) == finalLead && offline.dockedAt == "Eris")
+    precondition(!offline.advance(to: tomorrow))
   }
 
   static func checkBoostReminders() {

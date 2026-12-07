@@ -222,10 +222,11 @@ struct Campaign {
     }
   }
 
-  mutating func visit(at now: Date, sky: Sky, seed: UInt64) {
+  mutating func visit(at now: Date, seed: UInt64) {
     outcome.visits += 1
     let period = freight.period(at: now)
     arrive(by: now)
+    let sky = Sky(at: game.universeDate(at: now))
     game.observeCargoDay(period)
     game.expireCargo(at: now)
     let point = sky.position(of: game, at: now)

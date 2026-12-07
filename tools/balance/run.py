@@ -14,7 +14,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 GAME = HERE.parents[1] / "Space Game 2" / "Other swift files"
-MODEL = ["OrbitCatalog.swift", "BrickCatalog.swift", "CargoBay.swift", "GameProgress.swift"]
+MODEL = ["OrbitCatalog.swift", "BrickCatalog.swift", "CargoBay.swift", "GameProgress.swift", "Utility.swift"]
 
 
 def summarize(rows):

@@ -87,7 +87,8 @@ struct BrickDefinition {
     case .explosive: return "25% chance to explode on placement and destroy bricks touching an edge"
     case .rare: return "One-tenth the usual offer weight"
     case .blocksLoading: return "Blocks new brick placement while aboard"
-    case .reducesBoost: return "Each Sedna brick aboard halves the speed added by a boost"
+    case .reducesBoost:
+      return "Each Sedna brick aboard halves the bonus added to the boost multiplier"
     case .increasesBoost: return "Each Mercury brick aboard adds 0.25× to the boost multiplier"
     case .surroundedByMoons: return "Every outside edge must touch \(destination) moon bricks"
     }

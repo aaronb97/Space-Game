@@ -1,6 +1,7 @@
 import UIKit
 
 final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
+  let clockLeadLabel = UILabel()
   let speedLabel = OdometerLabel()
   let timeToDestLabel = OdometerLabel()
   let timeToSpeedBoostLabel = OdometerLabel()
@@ -71,7 +72,10 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
       label.numberOfLines = 0
     }
     notificationLabel.textColor = .systemYellow
-    boostButton.setTitle("Collect speed boost", for: .normal)
+    clockLeadLabel.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+    clockLeadLabel.textColor = .lightGray
+    clockLeadLabel.isHidden = true
+    boostButton.setTitle("Collect boost", for: .normal)
     boostButton.tintColor = .systemTeal
     boostButton.addAction(
       UIAction { [weak gameScene] _ in gameScene?.boostFlight() }, for: .touchUpInside)
@@ -84,7 +88,8 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
       }
     ]
     let status = UIStackView(arrangedSubviews: [
-      speedLabel, timeToDestLabel, timeToSpeedBoostLabel, boostButton, notificationLabel,
+      speedLabel, timeToDestLabel, clockLeadLabel, timeToSpeedBoostLabel, boostButton,
+      notificationLabel,
     ])
     status.axis = .vertical
     status.alignment = .leading
@@ -197,19 +202,19 @@ final class ConsoleView: UIView, UIPickerViewDelegate, UIPickerViewDataSource {
     } else if gameScene.travelingTo === planet {
       details.append("Current destination")
     } else if let course {
-      let eta = formatTime(Int(course.duration))
+      let eta = formatFlightInterval(course.duration)
       if let penalty = course.speedPenalty {
         let percentage = penalty.formatted(.percent.precision(.fractionLength(0)))
-        details.append("Speed penalty: \(percentage)")
-        details.append("ETA at new speed: \(eta)")
+        details.append("Drive penalty: \(percentage)")
+        details.append("Arrive in \(eta)")
       } else {
         if course.speedBonus > 0 {
           let percentage =
             course.speedBonus < 0.01
             ? "<1%" : course.speedBonus.formatted(.percent.precision(.fractionLength(0)))
-          details.append("Directional speed bonus: \(percentage)")
+          details.append("Directional drive bonus: \(percentage)")
         }
-        details.append("ETA at initial speed: \(eta)")
+        details.append("Arrive in \(eta)")
       }
       if gameScene.progress.visited.contains(name) { details.append("Previously visited") }
     }
