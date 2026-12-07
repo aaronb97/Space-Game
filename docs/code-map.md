@@ -27,7 +27,7 @@ Paths are relative to the repository root.
 
 ### Course, ETA, and docking
 
-- GameProgress.swift — previewCourse, setCourse, advance, and Flight.pose
+- GameProgress.swift — previewCourse, setCourse, advance, and Flight.mapLocation
   calculate the trip, update the ship's pose, and handle arrival.
 - ConsoleView.swift formats the destination picker and course estimates.
   GameScene.buttonPressed checks radar reachability before setting a course.

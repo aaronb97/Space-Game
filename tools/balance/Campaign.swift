@@ -114,7 +114,7 @@ struct Sky {
       let body = OrbitCatalog.byName[game.dockedAt]!
       return centers[body.name]! + game.dockDirection * body.radius
     }
-    return flight.pose(at: now, centers: centers)!.position
+    return flight.mapLocation(at: now, centers: centers)!.position
   }
 }
 

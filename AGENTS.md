@@ -8,7 +8,11 @@ For coding tasks, use the installed Caveman skill in lite mode for chat replies
 unless I ask for normal mode.
 
 After implementing a code change, include a draft commit message in your final
-chat reply.
+chat reply. Write the subject and body in Caveman lite. In the body, briefly
+summarize the relevant chat context: what prompted the change and why the
+chosen behavior fits. Put the subject, a blank line, and the body in one fenced
+code block so the whole message can be copied in one action. Keep labels and
+commentary outside the block.
 
 # Swift style
 

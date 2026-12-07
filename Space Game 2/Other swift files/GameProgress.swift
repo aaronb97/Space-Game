@@ -10,8 +10,6 @@ struct Flight: Codable {
   struct Coast: Codable {
     let startedAt: Date
     let origin: SpacePoint
-    let landing: SpacePoint
-    let heading: SpacePoint
     let leadAtArrival: TimeInterval
     let physicalSpeed: Double
 
@@ -23,17 +21,12 @@ struct Flight: Codable {
       startedAt = start
       let duration = arrivesAt.timeIntervalSince(start)
       var lead = 0.0
-      var endpoint = origin
-      var direction = SpacePoint(0, -1, 0)
       var distance = 0.0
       // Orbital speeds are far below c, so iterating the arrival date converges rapidly.
       for _ in 0..<12 {
         let arrival = universeDate.addingTimeInterval(duration + lead)
         let center = OrbitCatalog.positions(at: arrival)[body.name]!
-        let approach = center - origin
-        direction = approach.length > 0 ? approach / approach.length : SpacePoint(0, -1, 0)
-        endpoint = center - direction * body.radius
-        distance = (endpoint - origin).length
+        distance = abs((center - origin).length - body.radius)
         let lightSeconds = distance / (Flight.lightSpeed / 3_600)
         // Rationalized subtraction retains even subsecond leads on slow flights.
         var next = lightSeconds * (lightSeconds / (hypot(duration, lightSeconds) + duration))
@@ -51,8 +44,6 @@ struct Flight: Codable {
         if converged { break }
       }
 
-      landing = endpoint
-      heading = direction
       leadAtArrival = lead
       physicalSpeed = min(Flight.lightSpeed.nextDown, distance / (duration + lead) * 3_600)
     }
@@ -64,9 +55,9 @@ struct Flight: Codable {
 
   var coast: Coast?
   let destination: String
-  let origin: SpacePoint
+  var origin: SpacePoint
   let departure: String?
-  let departureCenter: SpacePoint?
+  var departureCenter: SpacePoint?
   var startedAt: Date
   var arrivesAt: Date
   var progressAtStart = 0.0
@@ -90,38 +81,24 @@ struct Flight: Codable {
 
   var boostAvailableAt: Date { boostCooldownStart.addingTimeInterval(Self.boostCooldown) }
 
-  private func legacyFraction(at date: Date) -> Double {
+  private func routeFraction(at date: Date) -> Double {
     let duration = arrivesAt.timeIntervalSince(startedAt)
     guard duration > 0 else { return 1 }
     let fraction = min(1, max(0, date.timeIntervalSince(startedAt) / duration))
     return progressAtStart + (1 - progressAtStart) * fraction
   }
 
-  func pose(at date: Date, centers: [String: SpacePoint]) -> (
+  func mapLocation(at date: Date, centers: [String: SpacePoint]) -> (
     position: SpacePoint, heading: SpacePoint
   )? {
-    if let coast {
-      let t = coast.fraction(at: date, arrivingAt: arrivesAt)
-      return (coast.origin + (coast.landing - coast.origin) * t, coast.heading)
-    }
-
-    // Recover the last plotted position when upgrading an older in-flight save.
     guard let center = centers[destination], let body = OrbitCatalog.byName[destination] else {
       return nil
     }
 
-    let progress = legacyFraction(at: date)
+    let progress = routeFraction(at: date)
     var anchor = origin
     if let departure, let departureCenter, let departureCenterNow = centers[departure] {
-      let motion = departureCenterNow - departureCenter
-      if body.system == departureSystem {
-        anchor = origin + motion
-      } else if progress < 0.5 {
-        // Square smoothstep so the moving launch site still dominates at quarter progress.
-        let t = 2 * progress
-        let eased = t * t * (3 - 2 * t)
-        anchor = origin + motion * (1 - eased * eased)
-      }
+      anchor = departureCenterNow + (origin - departureCenter)
     }
 
     let approach = center - anchor
@@ -136,8 +113,9 @@ struct Flight: Codable {
     keepCooldown: Bool = false
   ) {
     let body = OrbitCatalog.byName[destination]!
-    let centers = coast == nil ? OrbitCatalog.positions(at: universeDate) : [:]
-    let position = pose(at: date, centers: centers)!.position
+    let centers = OrbitCatalog.positions(at: universeDate)
+    let position = mapLocation(at: date, centers: centers)!.position
+    progressAtStart = routeFraction(at: date)
     #if DEBUG
       let oldCooldown = boostCooldownStart
     #endif
@@ -463,11 +441,11 @@ struct GameProgress: Codable {
     guard let flight, date >= flight.arrivesAt else { return false }
 
     let centers = OrbitCatalog.positions(at: universeDate(at: flight.arrivesAt))
-    guard let pose = flight.pose(at: flight.arrivesAt, centers: centers) else {
+    guard let location = flight.mapLocation(at: flight.arrivesAt, centers: centers) else {
       return false
     }
 
-    land(at: flight.destination, approachFrom: pose.heading * -1, date: flight.arrivesAt)
+    land(at: flight.destination, approachFrom: location.heading * -1, date: flight.arrivesAt)
     return true
   }
 
@@ -748,15 +726,27 @@ struct GameProgress: Codable {
       if now >= flight.arrivesAt {
         progress.advance(to: now)
       } else if let body = OrbitCatalog.byName[flight.destination],
-        let pose = flight.pose(at: now, centers: OrbitCatalog.positions(at: now))
+        let location = flight.mapLocation(at: now, centers: OrbitCatalog.positions(at: now))
       {
         flight.coast = Flight.Coast(
-          from: pose.position, to: body, at: now,
+          from: location.position, to: body, at: now,
           universeDate: now, arrivesAt: flight.arrivesAt)
         progress.flight = flight
       }
       progress.save(in: defaults)
     }
+    // Straight-coast saves reset the timer on boost without storing a route fraction.
+    // Use that leg's saved start as its anchor when restoring one of those flights.
+    if var flight = progress.flight, let coast = flight.coast,
+      flight.progressAtStart == 0, coast.startedAt == flight.startedAt,
+      coast.origin.vector != flight.origin.vector
+    {
+      flight.origin = coast.origin
+      flight.departureCenter = nil
+      progress.flight = flight
+      progress.save(in: defaults)
+    }
+
     return progress
   }
 }

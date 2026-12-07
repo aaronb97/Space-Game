@@ -192,18 +192,18 @@ struct Checks {
     let radius = OrbitCatalog.byName["Mars"]!.radius
     var centers = ["Earth": SpacePoint(0, 20, 0), "Mars": SpacePoint(1100 + radius, 20, 0)]
     func position(_ seconds: Double) -> SpacePoint {
-      flight.pose(at: start.addingTimeInterval(seconds), centers: centers)!.position
+      flight.mapLocation(at: start.addingTimeInterval(seconds), centers: centers)!.position
     }
 
     precondition(game.balance == 42 && flight.arrivesAt == start.addingTimeInterval(1000))
     precondition(position(0).vector == flight.origin.vector)
     centers["Earth"] = SpacePoint(80, 20, 0)
     precondition(position(0).vector.x == 180)
-    precondition(position(250).vector.x == 395)  // Anchor = 100 + 75% of Earth's displacement.
-    precondition(position(500).vector.x == 600)
-    precondition(position(750).vector.x == 850)
+    precondition(position(250).vector.x == 410)
+    precondition(position(500).vector.x == 640)
+    precondition(position(750).vector.x == 870)
     centers["Mars"] = SpacePoint(1180 + radius, 20, 0)
-    precondition(position(250).vector.x == 415)
+    precondition(position(250).vector.x == 430)
     precondition(position(1000).vector.x == 1180)
 
     let defaults = UserDefaults(suiteName: "spaceGame.tests.\(UUID())")!
@@ -216,9 +216,9 @@ struct Checks {
     defaults.set(Data(save.utf8), forKey: key)
     let migrated = GameProgress.load(from: defaults, at: quarter)
     let realCenters = OrbitCatalog.positions(at: quarter)
-    let oldPose = flight.pose(at: quarter, centers: realCenters)!
+    let oldPose = flight.mapLocation(at: quarter, centers: realCenters)!
     precondition(
-      migrated.flight!.pose(at: quarter, centers: realCenters)!.position.vector
+      migrated.flight!.mapLocation(at: quarter, centers: realCenters)!.position.vector
         == oldPose.position.vector)
     precondition(migrated.flight!.arrivesAt == flight.arrivesAt)
     precondition(migrated.flight!.boostAvailableAt == flight.boostAvailableAt)
@@ -228,18 +228,32 @@ struct Checks {
     precondition(reloaded.universeLead(at: later) == migrated.universeLead(at: later))
     precondition(reloaded.universeLead(at: later) > 0)
 
+    // The previous straight-coast build saved the boost position and reset its timer.
+    let boostedSave = save.replacingOccurrences(
+      of: #""destination":"Mars""#,
+      with:
+        #""coast":{"origin":[450,30,0],"startedAt":0,"physicalSpeed":100000,"leadAtArrival":2},"destination":"Mars""#
+    )
+    defaults.set(Data(boostedSave.utf8), forKey: key)
+    let restoredBoost = GameProgress.load(from: defaults, at: quarter)
+    let restoredLeg = restoredBoost.flight!
+    precondition(restoredLeg.origin.vector == SpacePoint(450, 30, 0).vector)
+    precondition(restoredLeg.departureCenter == nil && restoredLeg.arrivesAt == flight.arrivesAt)
+    precondition(restoredBoost.universeLead(at: quarter) == 0.5)
+
     centers["Mercury"] = SpacePoint(100_000, 50_000, 25)
     let turn = position(250)
     precondition(
       game.setCourse(to: "Mercury", from: turn, centers: centers, orbitalMotion: [:], at: quarter))
     let rerouted = game.flight!
-    precondition(rerouted.pose(at: quarter, centers: centers)!.position.vector == turn.vector)
+    precondition(
+      rerouted.mapLocation(at: quarter, centers: centers)!.position.vector == turn.vector)
     let during = quarter.addingTimeInterval(rerouted.arrivesAt.timeIntervalSince(quarter) / 4)
-    let inSpace = rerouted.pose(at: during, centers: centers)!.position
+    let inSpace = rerouted.mapLocation(at: during, centers: centers)!.position
     centers["Earth"] = .zero
     let restored = try JSONDecoder().decode(GameProgress.self, from: JSONEncoder().encode(game))
     precondition(
-      restored.flight!.pose(at: during, centers: centers)!.position.vector == inSpace.vector)
+      restored.flight!.mapLocation(at: during, centers: centers)!.position.vector == inSpace.vector)
     precondition(restored.flight!.arrivesAt == rerouted.arrivesAt)
 
     let arrival = rerouted.arrivesAt
@@ -257,7 +271,9 @@ struct Checks {
   static func checkLocalFlightPositions() {
     let start = Date(timeIntervalSince1970: 20_000 * 86_400)
     let startSky = Sky(at: start)
-    for (departure, destination) in [("Deimos", "Mars"), ("Phobos", "Deimos")] {
+    for (departure, destination) in [
+      ("The Moon", "Earth"), ("Deimos", "Mars"), ("Phobos", "Deimos"),
+    ] {
       var game = GameProgress()
       precondition(
         game.setCourse(
@@ -279,11 +295,21 @@ struct Checks {
       let touchdown = arrivalSky.position(of: game, at: arrival)
       let surfaceDistance = (touchdown - arrivalSky.centers[destination]!).length
       precondition(abs(surfaceDistance - OrbitCatalog.byName[destination]!.radius) < 0.001)
-      for sample in [0.25, 0.5, 0.75] {
+      for sample in [0.0, 0.25, 0.5, 0.75, 0.99] {
         let date = launch.addingTimeInterval(duration * sample)
         let sky = Sky(at: game.universeDate(at: date))
-        let expected = origin + (touchdown - origin) * sample
-        precondition((sky.position(of: game, at: date) - expected).length < 0.001)
+        let launchOffset = origin - launchSky.centers[departure]!
+        let anchor = sky.centers[departure]! + launchOffset
+        let toBody = sky.centers[destination]! - anchor
+        let radius = OrbitCatalog.byName[destination]!.radius
+        let surface = sky.centers[destination]! - toBody / toBody.length * radius
+        let expected = anchor + (surface - anchor) * sample
+        let pose = flight.mapLocation(at: date, centers: sky.centers)!
+        precondition((pose.position - expected).length < 0.001)
+        let error = pose.heading.angle(to: sky.centers[destination]! - pose.position)!
+        precondition(
+          error < 1e-8,
+          "\(departure) to \(destination): heading off by \(error * 180 / .pi) degrees")
       }
 
       precondition(game.advance(to: arrival))
@@ -331,11 +357,14 @@ struct Checks {
     let ready = start.addingTimeInterval(Flight.boostCooldown)
     let before = game.flight!
     let lead = game.universeLead(at: ready)
-    let position = before.pose(at: ready, centers: [:])!.position
+    let boostCenters = OrbitCatalog.positions(at: game.universeDate(at: ready))
+    let position = before.mapLocation(at: ready, centers: boostCenters)!.position
     precondition(lead > 1 && !game.canBoost(at: ready.addingTimeInterval(-1)))
     precondition(game.claimBoost(at: ready) == 1)
     precondition(game.universeLead(at: ready) == lead)
-    precondition(game.flight!.pose(at: ready, centers: [:])!.position.vector == position.vector)
+    precondition(
+      game.flight!.mapLocation(at: ready, centers: boostCenters)!.position.vector == position.vector
+    )
     precondition(
       abs(
         game.flight!.arrivesAt.timeIntervalSince(ready) - before.arrivesAt.timeIntervalSince(ready)
@@ -366,10 +395,12 @@ struct Checks {
     precondition(game.universeLead(at: turn) == turnLead)
     let flight = game.flight!
     let arrival = flight.arrivesAt
-    let coast = flight.coast!
     let worldDuration = game.universeDate(at: arrival).timeIntervalSince(
       game.universeDate(at: turn))
-    let kmPerHour = (coast.landing - turnPosition).length / worldDuration * 3600
+    let arrivalCenters = OrbitCatalog.positions(at: game.universeDate(at: arrival))
+    let legDistance = OrbitCatalog.byName["Eris"]!.surfaceDistance(
+      from: turnPosition, center: arrivalCenters["Eris"]!)
+    let kmPerHour = legDistance / worldDuration * 3600
     precondition(kmPerHour < Flight.lightSpeed && abs(kmPerHour - flight.physicalSpeed) < 1)
     let finalLead = game.universeLead(at: arrival)
     let tomorrow = arrival.addingTimeInterval(86400)

@@ -486,8 +486,8 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
       updateStatus && progress.observeCargoDay(OrbitCatalog.day(containing: now))
     let cargoExpired = updateStatus && progress.expireCargo(at: now)
 
-    if let flight = progress.flight, let pose = flight.pose(at: now, centers: centers) {
-      (shipPosition, shipHeading) = pose
+    if let flight = progress.flight, let location = flight.mapLocation(at: now, centers: centers) {
+      (shipPosition, shipHeading) = location
       if shipHeading.vector != .zero && animationDuration > 0 && radarBlend < 1 {
         moveStarfield(speed: flight.physicalSpeed, elapsed: animationDuration)
       }
