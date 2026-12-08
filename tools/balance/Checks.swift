@@ -7,7 +7,8 @@ struct Checks {
     try checkRelativisticFlights()
     checkLocalFlightPositions()
     checkOrbitTrails()
-    checkUnidentifiedRadarContacts()
+    checkClosestMapContact()
+    checkRadarSceneContacts()
     // 23:59 UTC. Calendar and rolling rules disagree one minute later.
     let launch = Date(timeIntervalSince1970: 86_400 * 20_000 + 86_340)
     let midnight = launch.addingTimeInterval(60)
@@ -157,31 +158,76 @@ struct Checks {
     }
   }
 
-  static func checkUnidentifiedRadarContacts() {
-    let distances: [String: Double] = [
-      "Earth": 0, "The Moon": 0.4, "The Sun": 0.6, "Phobos": 0.8,
-      "Mars": 1.4, "Ceres": 1.5, "Jupiter": 1.6, "Venus": 1.7, "Mercury": 2,
+  static func checkClosestMapContact() {
+    let localCenters = [
+      "Earth": SpacePoint(8_000, 0, 0),
+      "The Moon": SpacePoint(-4_000, 0, 0),
     ]
-    let centers = distances.mapValues { SpacePoint($0 * AU, 0, 0) }
-    let shortRange = Radar.reachable(level: 0, from: .zero, system: "Earth", centers: centers)
-    precondition(shortRange == ["Earth", "The Sun"])
-    precondition(
-      Radar.unidentifiedContacts(beyond: shortRange, from: .zero, centers: centers)
-        == ["Mars": 0.5, "Ceres": 0.4, "Jupiter": 0.3])
+    let local = Radar.closestMapContact(
+      reachable: ["Earth", "The Moon"], from: .zero, centers: localCenters)
+    precondition(local?.name == "Earth" && local?.unidentifiedOpacity == nil)
+    let docked = Radar.closestMapContact(
+      reachable: ["Earth", "The Moon"], from: SpacePoint(-4_000 + 1_737.4, 0, 0),
+      centers: localCenters)
+    precondition(docked?.name == "The Moon" && docked?.unidentifiedOpacity == nil)
 
-    // The level-one fallback identifies Mars even though it exceeds the nominal range.
-    let extended = Radar.reachable(level: 1, from: .zero, system: "Earth", centers: centers)
-    precondition(extended.contains("Mars"))
+    let distantCenters = [
+      "Phobos": SpacePoint(AU, 0, 0),
+      "Mars": SpacePoint(2 * AU, 0, 0),
+      "Pluto": SpacePoint(3 * AU, 0, 0),
+      "The Sun": SpacePoint(4 * AU, 0, 0),
+    ]
+    let distant = Radar.closestMapContact(
+      reachable: ["The Sun"], from: .zero, centers: distantCenters)
+    precondition(distant?.name == "Mars" && distant?.unidentifiedOpacity == 0.5)
     precondition(
-      Radar.unidentifiedContacts(beyond: extended, from: .zero, centers: centers)
-        == ["Ceres": 0.5, "Jupiter": 0.4, "Venus": 0.3])
+      Radar.closestMapContact(reachable: [], from: .zero, centers: [:]) == nil)
+  }
 
-    let wideRange = Radar.reachable(level: 2, from: .zero, system: "Earth", centers: centers)
-    precondition(
-      Radar.unidentifiedContacts(beyond: wideRange, from: .zero, centers: centers).isEmpty)
-    precondition(
-      Radar.unidentifiedContacts(beyond: [], from: .zero, centers: ["Pluto": SpacePoint(AU, 0, 0)])
-        == ["Pluto": 0.5])
+  static func checkRadarSceneContacts() {
+    let ship = SpacePoint(1_000, 0, 0)
+    let range = Radar.ranges[0]
+    let nextRange = Radar.ranges[1]
+    let span = nextRange - range
+    let surfaceDistances: [String: Double] = [
+      "Earth": range, "Mercury": range + 1, "Venus": range + 0.2 * span,
+      "Mars": range + 0.5 * span, "Pluto": range + 0.98 * span, "Jupiter": nextRange,
+      "Ceres": nextRange + 1, "Phobos": range + 0.5 * span, "The Sun": 2 * nextRange,
+    ]
+    let centers = Dictionary(
+      uniqueKeysWithValues: surfaceDistances.map { name, distance in
+        (name, ship + SpacePoint(distance + OrbitCatalog.byName[name]!.radius, 0, 0))
+      })
+    let reachable = Radar.reachable(level: 0, from: ship, system: "Earth", centers: centers)
+    let contacts = Radar.sceneContacts(level: 0, reachable: reachable, from: ship, centers: centers)
+    precondition(contacts.identified == ["Earth", "The Sun"])
+    let expected: [String: Double] = [
+      "Mercury": 1 - 0.95 / span, "Venus": 0.81, "Mars": 0.525, "Pluto": 0.069, "Jupiter": 0.05,
+    ]
+    precondition(Set(contacts.unidentified.keys) == Set(expected.keys))
+    for (name, opacity) in expected {
+      precondition(abs(contacts.unidentified[name]! - opacity) < 1e-9)
+    }
+
+    for (distance, withinNextRange) in [(2 * AU, true), (2.5 * AU, false)] {
+      let centers = ["Mars": SpacePoint(distance, 0, 0)]
+      let reachable = Radar.reachable(level: 1, from: .zero, system: "Earth", centers: centers)
+      precondition(reachable.contains("Mars"))
+      let contacts = Radar.sceneContacts(
+        level: 1, reachable: reachable, from: .zero, centers: centers)
+      precondition(contacts.identified.isEmpty)
+      precondition((contacts.unidentified["Mars"] != nil) == withinNextRange)
+    }
+
+    let maxLevel = ShipUpgrade.radar.maxLevel
+    let distantCenters = [
+      "Earth": SpacePoint.zero, "Sedna": SpacePoint(Radar.ranges[maxLevel] + AU, 0, 0),
+    ]
+    let maxReachable = Radar.reachable(
+      level: maxLevel, from: .zero, system: "Earth", centers: distantCenters)
+    let maxContacts = Radar.sceneContacts(
+      level: maxLevel, reachable: maxReachable, from: .zero, centers: distantCenters)
+    precondition(maxContacts.identified == ["Earth"] && maxContacts.unidentified.isEmpty)
   }
 
   static func checkFlightPositions() throws {

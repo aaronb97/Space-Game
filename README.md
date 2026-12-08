@@ -25,6 +25,6 @@ The map and radar update planet, moon, and rocket positions together each frame,
 
 The 2D map projects the same orbits shown on the radar. Pinch to zoom, then drag with one finger once the flight panel hides to tilt the view. Twist with two fingers to roll the view. Double-tap the map while zoomed out to return to the default close-up. Trails extend back roughly a quarter of an orbit, with moons shown relative to their parent bodies.
 
-The main planets use [JPL's approximate orbital equations](https://ssd.jpl.nasa.gov/planets/approx_pos.html). Many moons use orbits fitted to the original Horizons data. Radar shows the three nearest planets or dwarf planets beyond its range as faded trails with `???` labels.
+The main planets use [JPL's approximate orbital equations](https://ssd.jpl.nasa.gov/planets/approx_pos.html). Many moons use orbits fitted to the original Horizons data. The 2D map draws only the closest radar contact by surface distance. An unidentified contact appears as a faded trail with a `???` label. The 3D radar shows `???` labels and trails for planets and dwarf planets beyond its current base range through the next radar upgrade's range. Opacity fades linearly from 100% at the inner edge to 5% at the outer cutoff.
 
 <img src="gifs/zoom-out.gif" width="350" alt="Zooming out on the solar system map">

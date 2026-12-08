@@ -64,9 +64,10 @@ Paths are relative to the repository root.
 ### Solar system and contacts
 
 - OrbitCatalog.swift defines destinations, positions, motion, and trail samples.
-- GameProgress.swift — Radar.reachable and unidentifiedContacts select visible
-  contacts. GameScene.refreshRadar passes those contacts and trails to both
-  renderers.
+- GameProgress.swift — Radar.reachable selects destinations within radar range.
+  Radar.closestMapContact selects one contact for the 2D map. Radar.sceneContacts
+  selects the 3D contacts. GameScene.refreshRadar updates each renderer's contacts
+  and trails.
 
 ### 2D map and pinch transition
 

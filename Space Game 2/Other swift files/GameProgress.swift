@@ -169,19 +169,50 @@ enum Radar {
   }
 
   static let unidentifiedLabel = "???"
+  private static func canBeUnidentified(_ body: OrbitCatalog.Destination) -> Bool {
+    body.hasOrbitTrail && body.type != "Moon"
+  }
 
-  static func unidentifiedContacts(
-    beyond reachable: Set<String>, from point: SpacePoint, centers: [String: SpacePoint]
-  ) -> [String: Double] {
-    let nearest = OrbitCatalog.destinations.compactMap {
-      body -> (name: String, distance: Double)? in
-      guard body.hasOrbitTrail, body.type != "Moon", !reachable.contains(body.name),
-        let center = centers[body.name]
+  static func closestMapContact(
+    reachable: Set<String>, from point: SpacePoint, centers: [String: SpacePoint]
+  ) -> (name: String, unidentifiedOpacity: Double?)? {
+    let closest = OrbitCatalog.destinations.lazy.compactMap {
+      body -> (name: String, distance: Double, identified: Bool)? in
+      let identified = reachable.contains(body.name)
+      guard identified || canBeUnidentified(body), let center = centers[body.name]
       else { return nil }
-      return (body.name, body.surfaceDistance(from: point, center: center))
-    }.sorted { ($0.distance, $0.name) < ($1.distance, $1.name) }
+      return (body.name, body.surfaceDistance(from: point, center: center), identified)
+    }.min { ($0.distance, $0.name) < ($1.distance, $1.name) }
 
-    return Dictionary(uniqueKeysWithValues: zip(nearest.map(\.name), [0.5, 0.4, 0.3]))
+    return closest.map { ($0.name, $0.identified ? nil : 0.5) }
+  }
+
+  static func sceneContacts(
+    level: Int, reachable: Set<String>, from point: SpacePoint, centers: [String: SpacePoint]
+  ) -> (identified: Set<String>, unidentified: [String: Double]) {
+    let nextLevel = level + 1
+    guard ranges.indices.contains(nextLevel) else { return (reachable, [:]) }
+
+    let range = ranges[level]
+    let outerRange = ranges[nextLevel]
+    let minimumOpacity = 0.05
+    var identified = reachable
+    var unidentified: [String: Double] = [:]
+    for body in OrbitCatalog.destinations where canBeUnidentified(body) {
+      guard let center = centers[body.name] else { continue }
+
+      let distance = body.surfaceDistance(from: point, center: center)
+      guard distance > range else { continue }
+
+      // The level-one course fallback can reach past the scene's base range.
+      identified.remove(body.name)
+      guard distance <= outerRange else { continue }
+
+      let remaining = (outerRange - distance) / (outerRange - range)
+      unidentified[body.name] = minimumOpacity + (1 - minimumOpacity) * remaining
+    }
+
+    return (identified, unidentified)
   }
 
 }

@@ -22,7 +22,8 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
   private let trailLayer = OrbitTrailLayer()
   private let rocket = SKSpriteNode(imageNamed: "rocket.png")
   private var hasBlueRocket = false
-  private var labels: [PlanetLabel] = []
+  private var labels: [String: PlanetLabel] = [:]
+  private var mapLabel: PlanetLabel?
   private var starfields: [SKSpriteNode] = []
   private var lastRefresh: TimeInterval = 0
   private var lastFrameTime: TimeInterval?
@@ -35,7 +36,7 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
   private(set) var progress = GameProgress.load()
   var gameDate: Date { progress.gameDate() }
   private(set) var reachableBodies: Set<String> = []
-  private var unidentifiedBodies: [String: Double] = [:]
+  private var sceneContacts: (identified: Set<String>, unidentified: [String: Double]) = ([], [:])
   private var orbitalTrails: [OrbitCatalog.Trail] = []
 
   var currentCargoOffer: DailyCargoOffer? { progress.availableCargoOffer(at: gameDate) }
@@ -86,10 +87,9 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
       let label = PlanetLabel(planet: planet)
       label.zPosition = 100
       label.isHidden = true
-      labels.append(label)
+      labels[destination.name] = label
       addChild(label)
     }
-    labels.sort { $0.planet.radius > $1.planet.radius }
 
     createStarfield()
     setupControls(in: view)
@@ -379,7 +379,8 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     radar.accessibilityViewIsModal = false
     view.addSubview(radar)
     radarView = radar
-    radar.rebuildBodies(contacts: reachableBodies, unidentified: unidentifiedBodies)
+    radar.rebuildBodies(
+      contacts: sceneContacts.identified, unidentified: sceneContacts.unidentified)
   }
 
   private func setPinchSpan(_ span: CGFloat) {
@@ -546,28 +547,48 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
   @discardableResult
   private func refreshRadar(at date: Date) -> Bool {
+    let level = progress.level(.radar)
     let reachable = Radar.reachable(
-      level: progress.level(.radar), from: shipPosition, system: progress.departureSystem,
-      centers: centers)
-    let unidentified = Radar.unidentifiedContacts(
-      beyond: reachable, from: shipPosition, centers: centers)
+      level: level, from: shipPosition, system: progress.departureSystem, centers: centers)
     let changed = reachable != reachableBodies
-    if changed || unidentified != unidentifiedBodies {
-      reachableBodies = reachable
-      unidentifiedBodies = unidentified
-      for label in labels {
-        let name = label.planet.destination.name
-        let opacity = unidentified[name]
-        label.text = opacity == nil ? name : Radar.unidentifiedLabel
-        label.alpha = CGFloat(opacity ?? 1)
+    reachableBodies = reachable
+
+    let mapContact = Radar.closestMapContact(
+      reachable: reachable, from: shipPosition, centers: centers)
+    let nextMapLabel = mapContact.flatMap { labels[$0.name] }
+    if mapLabel !== nextMapLabel {
+      if let previous = mapLabel {
+        previous.isHidden = true
+        previous.planet.isHidden = true
+        updatePlanetTexture(previous.planet, zoom: MapCamera.kilometersPerPoint)
       }
 
-      radarView?.rebuildBodies(contacts: reachable, unidentified: unidentified)
+      mapLabel = nextMapLabel
     }
 
+    var mapBodies: Set<String> = []
+    var mapUnidentified: [String: Double] = [:]
+    if let mapContact, let mapLabel {
+      mapBodies.insert(mapContact.name)
+      mapUnidentified[mapContact.name] = mapContact.unidentifiedOpacity
+      mapLabel.text =
+        mapContact.unidentifiedOpacity == nil ? mapContact.name : Radar.unidentifiedLabel
+      mapLabel.alpha = CGFloat(mapContact.unidentifiedOpacity ?? 1)
+    }
+
+    let contacts = Radar.sceneContacts(
+      level: level, reachable: reachable, from: shipPosition, centers: centers)
+    if contacts != sceneContacts {
+      sceneContacts = contacts
+      radarView?.rebuildBodies(contacts: contacts.identified, unidentified: contacts.unidentified)
+    }
+
+    let sceneBodies = contacts.identified.union(contacts.unidentified.keys)
     orbitalTrails = OrbitCatalog.trails(
-      at: date, centers: centers, contacts: reachable.union(unidentified.keys))
-    trailLayer.setTrails(orbitalTrails, unidentified: unidentified)
+      at: date, centers: centers, contacts: mapBodies.union(sceneBodies))
+    trailLayer.setTrails(
+      orbitalTrails.filter { mapBodies.contains($0.destination.name) },
+      unidentified: mapUnidentified)
     radarTrailsNeedUpdate = true
     return changed
   }
@@ -700,86 +721,52 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
 
     rocket.zRotation = mapRocketRotation
 
-    var visibleBodies: [(planet: Planet, depth: Double)] = []
-    var visibleLabels: [(label: PlanetLabel, bounds: CGRect)] = []
-    var unidentifiedLabels: [(label: PlanetLabel, bounds: CGRect)] = []
-    for label in labels {
-      let planet = label.planet
-      let name = planet.destination.name
-      let identified = reachableBodies.contains(name)
-      guard identified || unidentifiedBodies[name] != nil, let center = centers[name]
-      else {
-        planet.isHidden = true
-        label.isHidden = true
-        continue
-      }
-      let projected = projection.project(center - shipPosition)
-      let radius = identified ? max(0.75, planet.radius / projection.zoom) : 0
-      let visibleRadius = radius * planet.visibleRadiusMultiplier
-      if identified,
-        viewport.insetBy(dx: -visibleRadius, dy: -visibleRadius).contains(
-          CGPoint(x: projected.x, y: projected.y))
-      {
-        planet.position = CGPoint(x: projected.x, y: projected.y)
-        planet.setScale(radius / planet.radius)
-        planet.isHidden = false
-        visibleBodies.append((planet, projected.z))
-      } else {
-        planet.isHidden = true
-      }
-
-      let labelPoint = CGPoint(x: projected.x, y: projected.y + radius + 5)
-      let bounds = label.localBounds.offsetBy(dx: labelPoint.x, dy: labelPoint.y)
-      if viewport.intersects(bounds) {
-        label.position = labelPoint
-        if identified {
-          visibleLabels.append((label, bounds))
-        } else {
-          unidentifiedLabels.append((label, bounds))
-        }
-      } else {
-        label.isHidden = true
-      }
+    guard let label = mapLabel else { return }
+    let planet = label.planet
+    let name = planet.destination.name
+    guard let center = centers[name] else {
+      planet.isHidden = true
+      label.isHidden = true
+      return
     }
 
-    // A depth rank avoids handing interstellar z values to SpriteKit.
-    visibleBodies.sort { $0.depth < $1.depth }
-    for (index, entry) in visibleBodies.enumerated() {
-      entry.planet.zPosition = CGFloat(index)
-    }
-    if let target = travelingTo ?? currentPlanet,
-      let index = visibleLabels.firstIndex(where: { $0.label.planet === target })
-    {
-      visibleLabels.insert(visibleLabels.remove(at: index), at: 0)
-    }
-    visibleLabels.append(contentsOf: unidentifiedLabels.sorted { $0.label.alpha > $1.label.alpha })
-    var occupied: [CGRect] = []
-    for (label, bounds) in visibleLabels {
-      let overlaps = occupied.contains { $0.intersects(bounds) }
-      label.isHidden = overlaps
-      if !overlaps { occupied.append(bounds) }
+    let identified = reachableBodies.contains(name)
+    let projected = projection.project(center - shipPosition)
+    let radius = identified ? max(0.75, planet.radius / projection.zoom) : 0
+    let visibleRadius = radius * planet.visibleRadiusMultiplier
+    let position = CGPoint(x: projected.x, y: projected.y)
+    planet.isHidden =
+      !identified || !viewport.insetBy(dx: -visibleRadius, dy: -visibleRadius).contains(position)
+    if !planet.isHidden {
+      planet.position = position
+      planet.setScale(radius / planet.radius)
     }
 
-    updatePlanetTextures(zoom: projection.zoom)
+    let labelPoint = CGPoint(x: projected.x, y: projected.y + radius + 5)
+    label.position = labelPoint
+    label.isHidden = !viewport.intersects(
+      label.localBounds.offsetBy(dx: labelPoint.x, dy: labelPoint.y))
+
+    updatePlanetTexture(planet, zoom: projection.zoom)
   }
 
-  private func updatePlanetTextures(zoom: Double) {
-    for planet in planetDict.values where planet.destination.type != "Star" {
-      if planet.radius / zoom >= 12, !planet.isHidden {
-        guard planet.fillTexture == nil else { continue }
+  private func updatePlanetTexture(_ planet: Planet, zoom: Double) {
+    guard planet.destination.type != "Star" else { return }
 
-        if let mapImage = UIImage(named: planet.destination.name) {
-          planet.fillTexture = SKTexture(image: mapImage)
-          planet.fillColor = .white
-        } else {
-          let surface = RadarArtwork.surfaceTexture(for: planet.destination)
-          planet.fillTexture = SKTexture(imageNamed: surface.name)
-          planet.fillColor = surface.tint
-        }
-      } else if planet.fillTexture != nil {
-        planet.fillTexture = nil
-        planet.fillColor = UIColor(planet.destination.color)
+    if planet.radius / zoom >= 12, !planet.isHidden {
+      guard planet.fillTexture == nil else { return }
+
+      if let mapImage = UIImage(named: planet.destination.name) {
+        planet.fillTexture = SKTexture(image: mapImage)
+        planet.fillColor = .white
+      } else {
+        let surface = RadarArtwork.surfaceTexture(for: planet.destination)
+        planet.fillTexture = SKTexture(imageNamed: surface.name)
+        planet.fillColor = surface.tint
       }
+    } else if planet.fillTexture != nil {
+      planet.fillTexture = nil
+      planet.fillColor = UIColor(planet.destination.color)
     }
   }
 
