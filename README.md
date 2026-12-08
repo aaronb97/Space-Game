@@ -1,6 +1,6 @@
 # Space Game
 
-Space Game is an offline iOS game about delivering bricks across the solar system. Start on Earth, collect one brick per local day while traveling, and deliver it at its destination. Spend your earnings on cargo space, radar range, or engine speed. Tap the flight readout to choose a course. While in flight, you can collect a manual speed boost eight hours after setting a course or collecting the previous boost. The game saves your progress on the device.
+Space Game is an offline iOS game about delivering bricks across the solar system. Start on Earth, collect one brick per local day while traveling, and deliver it at its destination. Spend your earnings on cargo space, radar range, or engine speed. Tap the flight readout to choose a course. The eight-hour boost timer starts when you depart a dock or collect a boost. Changing destinations mid-flight keeps the timer running. The game saves your progress on the device.
 
 The game is a long-form strategy puzzle about planning several deliveries ahead. A brick bound for Mars might pay for your next upgrade, but carrying it there may mean passing up another delivery along the way.
 

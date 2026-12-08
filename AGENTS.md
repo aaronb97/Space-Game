@@ -19,6 +19,11 @@ commentary outside the block.
 - Write Swift code in the style produced by `swift-format`. After finishing Swift changes, run `swift-format format --recursive --in-place .` from the repository root and review the resulting diff.
 - In new code, prefer a blank line between a completed control-flow block and the next statement. This applies to blocks such as `if`, `guard`, and loops. Use judgment where a blank line would interrupt a tightly related sequence.
 
+# Save compatibility
+
+Debug saves are disposable. Migration and backward compatibility are optional
+for Debug saves.
+
 # Verification
 
 - Focus on code correctness. Avoid viewing the simulator or capturing or analyzing screenshots. Verify changes through code review and relevant build or test results.

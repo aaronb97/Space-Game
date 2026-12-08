@@ -32,16 +32,33 @@ struct Checks {
         rolling.flight!.arrivesAt.timeIntervalSince(ready) - originalETA.timeIntervalSince(ready)
           / 2) < 0.001)
     precondition(rolling.claimBoost(at: ready) == nil)
-    precondition(rolling.claimBoost(at: ready.addingTimeInterval(8 * 3600)) == 1)
+    let secondBoost = ready.addingTimeInterval(Flight.boostCooldown)
+    precondition(rolling.claimBoost(at: secondBoost) == 1)
     precondition(rolling.claimBoost(at: rolling.flight!.arrivesAt) == nil)
-    let reroute = ready.addingTimeInterval(16 * 3600)
-    precondition(rolling.canBoost(at: reroute))
+    let nextBoost = secondBoost.addingTimeInterval(Flight.boostCooldown)
+    let reroute = nextBoost.addingTimeInterval(-3600)
+    let turnSky = Sky(at: rolling.universeDate(at: reroute))
     precondition(
       rolling.setCourse(
-        to: "Mercury", from: sky.position(of: rolling, at: reroute),
-        centers: sky.centers, orbitalMotion: sky.motion, at: reroute))
-    precondition(rolling.flight?.boostAvailableAt == reroute.addingTimeInterval(8 * 3600))
+        to: "Mercury", from: turnSky.position(of: rolling, at: reroute),
+        centers: turnSky.centers, orbitalMotion: turnSky.motion, at: reroute))
+    precondition(rolling.flight?.boostAvailableAt == nextBoost)
     precondition(!rolling.canBoost(at: reroute))
+    let savedReroute = try JSONEncoder().encode(rolling)
+    rolling = try JSONDecoder().decode(GameProgress.self, from: savedReroute)
+    precondition(rolling.flight?.boostAvailableAt == nextBoost)
+    precondition(rolling.canBoost(at: nextBoost))
+
+    let readyReroute = nextBoost.addingTimeInterval(3600)
+    let laterSky = Sky(at: rolling.universeDate(at: readyReroute))
+    precondition(rolling.canBoost(at: readyReroute))
+    precondition(
+      rolling.setCourse(
+        to: "Venus", from: laterSky.position(of: rolling, at: readyReroute),
+        centers: laterSky.centers, orbitalMotion: laterSky.motion, at: readyReroute))
+    precondition(rolling.claimBoost(at: readyReroute) == 1)
+    precondition(
+      rolling.flight?.boostAvailableAt == readyReroute.addingTimeInterval(Flight.boostCooldown))
     checkBoostReminders()
 
     var clock = FreightClock(.hours(12))
@@ -429,8 +446,13 @@ struct Checks {
       return game
     }
 
-    let daytime = flight(startingAt: local(2, 13), hours: 30)
+    var daytime = flight(startingAt: local(2, 13), hours: 30)
     precondition(daytime.nextBoostReminder(after: local(2, 13), calendar: calendar) == local(2, 21))
+    let mercuryDistance = OrbitCatalog.byName["Mercury"]!.radius + daytime.departureSpeed * 30
+    precondition(
+      daytime.setCourse(
+        to: "Mercury", from: .zero, centers: ["Mercury": SpacePoint(mercuryDistance, 0, 0)],
+        orbitalMotion: [:], at: local(2, 15)))
     precondition(daytime.nextBoostReminder(after: local(2, 15), calendar: calendar) == local(2, 21))
     precondition(daytime.nextBoostReminder(after: local(2, 21), calendar: calendar) == nil)
     let morning = flight(startingAt: local(2, 0), hours: 30)

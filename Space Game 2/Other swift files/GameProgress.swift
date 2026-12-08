@@ -64,18 +64,9 @@ struct Flight: Codable {
   // Drive speed in km per ship hour, stored under the original save key.
   var speed: Double
   let departureSystem: String
+  private(set) var carriedBoostCooldownStart: Date?
 
-  #if DEBUG
-    private(set) var debugBoostCooldownStart: Date?
-  #endif
-
-  var boostCooldownStart: Date {
-    #if DEBUG
-      return debugBoostCooldownStart ?? startedAt
-    #else
-      return startedAt
-    #endif
-  }
+  var boostCooldownStart: Date { carriedBoostCooldownStart ?? startedAt }
 
   var physicalSpeed: Double { coast?.physicalSpeed ?? speed / hypot(1, speed / Self.lightSpeed) }
 
@@ -116,10 +107,8 @@ struct Flight: Codable {
     let centers = OrbitCatalog.positions(at: universeDate)
     let position = mapLocation(at: date, centers: centers)!.position
     progressAtStart = routeFraction(at: date)
-    #if DEBUG
-      let oldCooldown = boostCooldownStart
-    #endif
     let remaining = arrivesAt.timeIntervalSince(date)
+    carriedBoostCooldownStart = keepCooldown ? boostCooldownStart : nil
     startedAt = date
     arrivesAt = max(
       date.addingTimeInterval(remaining / multiplier),
@@ -127,9 +116,6 @@ struct Flight: Codable {
     speed *= multiplier
     coast = Coast(
       from: position, to: body, at: date, universeDate: universeDate, arrivesAt: arrivesAt)
-    #if DEBUG
-      debugBoostCooldownStart = keepCooldown ? oldCooldown : nil
-    #endif
   }
 
 }
@@ -418,6 +404,7 @@ struct GameProgress: Codable {
         to: destination, from: position, centers: centers,
         orbitalMotion: orbitalMotion, engineScale: engineScale)
     else { return false }
+
     let departure = flight == nil ? dockedAt : nil
     let system = departureSystem
     let lead = universeLead(at: date)
@@ -431,7 +418,8 @@ struct GameProgress: Codable {
       destination: destination, origin: position, departure: departure,
       departureCenter: departure.flatMap { centers[$0] }, startedAt: date,
       arrivesAt: arrival,
-      speed: course.speed, departureSystem: system)
+      speed: course.speed, departureSystem: system,
+      carriedBoostCooldownStart: flight?.boostCooldownStart)
     markBoostDay(OrbitCatalog.day(containing: date))
     return true
   }
@@ -466,9 +454,10 @@ struct GameProgress: Codable {
     at date: Date, in timeZone: TimeZone = .autoupdatingCurrent,
     cooldown: TimeInterval? = Flight.boostCooldown
   ) -> Bool {
-    guard let flight, flight.boostCooldownStart <= date, date < flight.arrivesAt else {
+    guard let flight, flight.startedAt <= date, date < flight.arrivesAt else {
       return false
     }
+
     if let cooldown {
       return date.timeIntervalSince(flight.boostCooldownStart) >= cooldown
     }
