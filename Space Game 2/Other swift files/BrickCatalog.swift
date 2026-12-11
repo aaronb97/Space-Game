@@ -7,13 +7,13 @@ struct BrickDefinition {
     case surroundedByMoons
   }
 
-  enum CollectionWindow {
+  enum DeliveryWindow {
     case morning, weekend
 
     var note: String {
       switch self {
-      case .morning: return "Collect only from 6:00 a.m. to noon, local time."
-      case .weekend: return "Collect only on Saturday and Sunday, local time."
+      case .morning: return "Deliver only from 6:00 a.m. to noon, local time."
+      case .weekend: return "Deliver only on Saturday and Sunday, local time."
       }
     }
 
@@ -35,7 +35,7 @@ struct BrickDefinition {
   let rule: Rule
   let rotations: [CargoShape]
   let color: Int
-  let collectionWindow: CollectionWindow?
+  let deliveryWindow: DeliveryWindow?
   let incompatibleNeighbor: String?
 
   var name: String { destination == "The Moon" ? "Moon Brick" : "\(destination) Brick" }
@@ -45,14 +45,14 @@ struct BrickDefinition {
 
   init(
     _ destination: String, _ baseReward: Int, _ mask: [String], _ rule: Rule = .none,
-    color: Int? = nil, collectionWindow: CollectionWindow? = nil,
+    color: Int? = nil, deliveryWindow: DeliveryWindow? = nil,
     incompatibleNeighbor: String? = nil
   ) {
     self.destination = destination
     self.baseReward = baseReward
     self.rule = rule
     self.color = color ?? OrbitCatalog.byName[destination]!.color
-    self.collectionWindow = collectionWindow
+    self.deliveryWindow = deliveryWindow
     self.incompatibleNeighbor = incompatibleNeighbor
     let cells = mask.reversed().enumerated().flatMap { y, row in
       row.enumerated().compactMap { x, character in
@@ -103,8 +103,6 @@ struct BrickDefinition {
 
   var minimumReward: Int { (baseReward + 1) / 2 }
 
-  func isCollectible(at date: Date) -> Bool { collectionWindow?.includes(date) ?? true }
-
   func reward(after deliveries: Int) -> Int {
     max(minimumReward, Int(Double(baseReward) * pow(0.85, Double(deliveries))))
   }
@@ -115,12 +113,12 @@ enum BrickCatalog {
     BrickDefinition("Earth", 5, ["XXX", "XXX"], .fixed),
     BrickDefinition("The Moon", 10, ["X", "X"]),
     BrickDefinition("Mercury", 15, ["XX", "XX", "XX", "XX"], .increasesBoost),
-    BrickDefinition("Venus", 14, ["XX.", "XX.", "XXX"], collectionWindow: .morning),
+    BrickDefinition("Venus", 14, ["XX.", "XX.", "XXX"], deliveryWindow: .morning),
     BrickDefinition("Mars", 19, [".XXX", "XXXX", ".XXX"], .floor),
     BrickDefinition("Phobos", 18, ["XX"], .fixed, color: 0x787878, incompatibleNeighbor: "Deimos"),
     BrickDefinition(
       "Deimos", 18, ["X", "X", "X"], .fixed, color: 0x969696, incompatibleNeighbor: "Phobos"),
-    BrickDefinition("Ceres", 26, ["X.X", "XXX", ".X."], collectionWindow: .weekend),
+    BrickDefinition("Ceres", 26, ["X.X", "XXX", ".X."], deliveryWindow: .weekend),
 
     // Jupiter's moons range from peach to reddish brown.
     BrickDefinition("Jupiter", 110, ["XXXX", "XXXX", "XXXX", "XXXX"], .surroundedByMoons),

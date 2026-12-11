@@ -9,6 +9,7 @@ struct Checks {
     checkOrbitTrails()
     checkClosestMapContact()
     checkRadarSceneContacts()
+    try checkDeliveryWindows()
     // 23:59 UTC. Calendar and rolling rules disagree one minute later.
     let launch = Date(timeIntervalSince1970: 86_400 * 20_000 + 86_340)
     let midnight = launch.addingTimeInterval(60)
@@ -123,6 +124,76 @@ struct Checks {
     print(
       "Passed orbit, relativistic flight, clock, radar, save compatibility, boost, cargo and progression checks."
     )
+  }
+
+  static func checkDeliveryWindows() throws {
+    let calendar = Calendar(identifier: .gregorian)
+    func local(_ day: Int, _ hour: Int) -> Date {
+      calendar.date(from: DateComponents(year: 2026, month: 1, day: day, hour: hour))!
+    }
+
+    let launch = local(2, 13)  // Friday afternoon, outside both delivery windows.
+    let windows = [
+      (destination: "Venus", opens: local(3, 6), closes: local(3, 12)),
+      (destination: "Ceres", opens: local(3, 0), closes: local(5, 0)),
+    ]
+    let save = """
+      {"dockedAt":"Earth","dockDirection":[0,1,0],"visited":["Earth"],"balance":15,
+       "cargo":[],"upgrades":[],"deliveries":{}}
+      """
+    var startingGame = try JSONDecoder().decode(GameProgress.self, from: Data(save.utf8))
+    precondition(startingGame.purchase(.rerolls, expectedLevel: 0))
+
+    var random = SeededRandom(state: 1)
+    for (destination, opens, closes) in windows {
+      let definition = BrickCatalog.byDestination[destination]!
+      var game = startingGame
+      let distance = OrbitCatalog.byName[destination]!.radius + game.departureSpeed
+      let centers = [
+        destination: SpacePoint(distance, 0, 0), "The Moon": SpacePoint(0, distance, 0),
+      ]
+      precondition(
+        game.setCourse(
+          to: destination, from: .zero, centers: centers, orbitalMotion: [:], at: launch))
+
+      var rerollGame = game
+      precondition(
+        game.drawOffer(
+          at: launch, reachable: [destination], from: .zero, centers: centers, random: &random),
+        "Expected a direct offer for \(destination) outside its delivery window")
+      let offer = game.availableCargoOffer(at: launch)!
+      precondition(offer.destination == destination)
+      precondition(
+        !game.drawOffer(
+          at: launch, reachable: ["The Moon"], from: .zero, centers: centers, random: &random))
+      precondition(game.availableCargoOffer(at: launch)?.id == offer.id)
+
+      precondition(
+        rerollGame.drawOffer(
+          at: launch, reachable: ["The Moon"], from: .zero, centers: centers, random: &random))
+      let firstOffer = rerollGame.availableCargoOffer(at: launch)!
+      precondition(
+        rerollGame.rerollOffer(
+          id: firstOffer.id, at: launch, reachable: [destination], random: &random))
+      precondition(rerollGame.availableCargoOffer(at: launch)?.destination == destination)
+
+      let placement = game.bay.firstPlacement(of: definition)!
+      guard
+        case .loaded(let id)? = game.loadBrick(
+          offerID: offer.id, rotation: placement.rotation, anchor: placement.anchor,
+          at: launch, random: &random)
+      else {
+        preconditionFailure("Expected to load \(destination) outside its delivery window")
+      }
+
+      precondition(game.advance(to: game.flight!.arrivesAt))
+      precondition(game.deliverBrick(id: id, at: opens.addingTimeInterval(-1)) == nil)
+      precondition(game.balance == 0 && game.cargo.first?.id == id)
+      precondition(game.deliverableCargoIDs(at: closes.addingTimeInterval(-1)) == [id])
+      precondition(game.deliverableCargoIDs(at: closes).isEmpty)
+      precondition(game.deliverBrick(id: id, at: opens) == offer.payout)
+      precondition(game.balance == offer.payout && game.cargo.isEmpty)
+    }
   }
 
   static func checkOrbitTrails() {

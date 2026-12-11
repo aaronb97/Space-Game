@@ -45,7 +45,7 @@ Paths are relative to the repository root.
 - GameProgress.swift — DailyCargoOffer tracks offer state. Use drawOffer and
   rerollOffer for offer selection, loadBrick for loading, and deliverBrick for
   delivery and payment.
-- BrickCatalog.swift defines shapes, rewards, rules, and collection windows.
+- BrickCatalog.swift defines shapes, rewards, rules, and delivery windows.
 
 ### Cargo grid and placement
 

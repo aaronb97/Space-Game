@@ -504,6 +504,8 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     if arrived { reportArrival() }
     if updateStatus || arrived {
       let radarChanged = refreshRadar(at: universeDate)
+      let deliverableIDs = progress.deliverableCargoIDs(at: now)
+      consoleView.setDeliverableCargoCount(deliverableIDs.count)
       if panel == .course {
         if radarChanged {
           consoleView.reloadDestinations(preserveSelection: true)
@@ -514,23 +516,17 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
       if panel == .cargo {
         let cargoView = consoleView.cargoView
         let offerChanged = cargoView.displayedOfferID != progress.availableCargoOffer(at: now)?.id
-        if radarChanged || arrived || cargoDayChanged || cargoExpired || offerChanged {
-          let windowClosed =
-            offerChanged && progress.canCollect(at: now)
-            && progress.offer(on: OrbitCatalog.day(containing: now))?.isCollectible(at: now)
-              == false
-          if windowClosed {
-            refreshCargo(notice: "The collection window closed. You can collect a new brick.")
-          } else {
-            refreshCargo(notice: cargoExpired ? "Charon cargo expired." : nil)
-          }
+        let deliveryChanged = cargoView.displayedDeliverableIDs != deliverableIDs
+        if radarChanged || arrived || cargoDayChanged || cargoExpired || offerChanged
+          || deliveryChanged
+        {
+          refreshCargo(notice: cargoExpired ? "Charon cargo expired." : nil)
         } else {
           cargoView.updateExpiryCountdown(at: now)
         }
       }
       updateCourseControls(at: now)
       updateConsole(at: now)
-      updateCargoBadge(at: now)
     }
   }
 
@@ -538,11 +534,6 @@ final class GameScene: SKScene, UIGestureRecognizerDelegate {
     scheduleFlightNotifications()
     updateRocketAppearance()
     consoleView.setNotification("You have landed on \(progress.dockedAt)")
-  }
-
-  private func updateCargoBadge(at now: Date) {
-    let count = progress.cargo.lazy.filter { self.progress.canDeliver($0, at: now) }.count
-    consoleView.setDeliverableCargoCount(count)
   }
 
   @discardableResult
@@ -1118,7 +1109,7 @@ extension GameScene {
     default: break
     }
     cargoView.render(scene: self, notice: notice)
-    updateCargoBadge(at: gameDate)
+    consoleView.setDeliverableCargoCount(cargoView.displayedDeliverableIDs.count)
   }
 
   private func updateUpgrades() {

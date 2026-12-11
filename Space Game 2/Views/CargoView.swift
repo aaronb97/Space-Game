@@ -150,6 +150,7 @@ final class CargoView: ScrollPanelView {
 
   var selection = Selection.inventory
   private(set) var displayedOfferID: UUID?
+  private(set) var displayedDeliverableIDs: Set<UUID> = []
   private(set) weak var gridScroll: UIScrollView?
   private var expiryCountdown: (deadline: Date, label: UILabel)?
 
@@ -176,6 +177,8 @@ final class CargoView: ScrollPanelView {
     let now = scene.gameDate
     let currentOffer = progress.availableCargoOffer(at: now)
     displayedOfferID = currentOffer?.id
+    let deliverableIDs = progress.deliverableCargoIDs(at: now)
+    displayedDeliverableIDs = deliverableIDs
     let bay = progress.bay
     addPanelHeader("Cargo", balance: progress.balance)
     if let notice { addText(notice, color: .systemYellow) }
@@ -209,7 +212,7 @@ final class CargoView: ScrollPanelView {
           scene?.deselectCargo()
         }
         addBrickHeader(definition, payout: offer.payout, scene: scene, trailing: [reroll, close])
-        if let window = definition.collectionWindow { addText(window.note) }
+        if let window = definition.deliveryWindow { addText(window.note) }
       }
 
     case .stored(let id, let rotation, _):
@@ -232,10 +235,11 @@ final class CargoView: ScrollPanelView {
         let close = iconButton("xmark", label: "Deselect brick") { [weak scene] in
           scene?.deselectCargo()
         }
-        if progress.canDeliver(brick, at: now) { selectedDeliveryID = id }
+        if deliverableIDs.contains(id) { selectedDeliveryID = id }
         addBrickHeader(
           brick.definition, payout: brick.payout, scene: scene, trailing: [trash, close],
           allowsRotation: canMove, expiresAt: brick.expiresAt)
+        if let window = brick.definition.deliveryWindow { addText(window.note) }
         if !canMove, let rule = brick.definition.ruleDescription { addText(rule) }
       }
     }
@@ -303,7 +307,7 @@ final class CargoView: ScrollPanelView {
       let piece = BrickShapeView(
         shape: shape, color: UIColor(brick.definition.color),
         cellSize: cellSize, selected: brick.id == selectedID,
-        deliverable: progress.canDeliver(brick, at: now))
+        deliverable: deliverableIDs.contains(brick.id))
       piece.frame.origin = CGPoint(
         x: CGFloat(origin.x) * cellSize,
         y: CGFloat(rows - origin.y - shape.height) * cellSize)
@@ -334,7 +338,7 @@ final class CargoView: ScrollPanelView {
         }
         let name = brick?.definition.name ?? "Empty"
         tile.accessibilityLabel = "\(name), column \(x + 1), row \(y + 1)"
-        if let brick, brick.anchor == cell, progress.canDeliver(brick, at: now) {
+        if let brick, brick.anchor == cell, deliverableIDs.contains(brick.id) {
           tile.accessibilityValue = "Ready to deliver"
         }
         tile.accessibilityHint = valid ? "Places the selected brick" : nil

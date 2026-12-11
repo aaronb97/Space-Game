@@ -233,12 +233,8 @@ struct DailyCargoOffer: Codable {
 
   func rerollsRemaining(allowance: Int) -> Int { max(0, allowance - rerollsUsed) }
 
-  func unseenCandidates(in candidates: [BrickDefinition]) -> [BrickDefinition] {
+  private func unseenCandidates(in candidates: [BrickDefinition]) -> [BrickDefinition] {
     candidates.filter { !offeredTypes.contains($0.destination) }
-  }
-
-  func isCollectible(at date: Date) -> Bool {
-    BrickCatalog.byDestination[destination]?.isCollectible(at: date) == true
   }
 
   init(day: Int, destination: String, payout: Int) {
@@ -273,7 +269,7 @@ struct DailyCargoOffer: Codable {
     return true
   }
 
-  mutating func replace(with destination: String, payout: Int) {
+  private mutating func replace(with destination: String, payout: Int) {
     fitAwareFinalDraw = nil
     self.destination = destination
     self.payout = payout
@@ -552,7 +548,7 @@ struct GameProgress: Codable {
   }
 
   // The app uses local calendar days. A caller comparing other cadences can supply
-  // its current offer period while collection windows and spoilage still use real dates.
+  // its current offer period while delivery windows and spoilage still use real dates.
   func canCollect(at date: Date, period: Int? = nil) -> Bool {
     let day = period ?? OrbitCatalog.day(containing: date)
     guard let flight, flight.startedAt <= date, date < flight.arrivesAt,
@@ -563,10 +559,9 @@ struct GameProgress: Codable {
 
   func availableCargoOffer(at date: Date, period: Int? = nil) -> DailyCargoOffer? {
     let day = period ?? OrbitCatalog.day(containing: date)
-    guard canCollect(at: date, period: day), let offer = offer(on: day),
-      offer.isCollectible(at: date)
-    else { return nil }
-    return offer
+    guard canCollect(at: date, period: day) else { return nil }
+
+    return offer(on: day)
   }
 
   @discardableResult
@@ -584,12 +579,12 @@ struct GameProgress: Codable {
     return cargo.count != previousCount
   }
 
-  private func eligibleBricks(in reachable: Set<String>, at date: Date) -> [BrickDefinition] {
+  private func eligibleBricks(in reachable: Set<String>) -> [BrickDefinition] {
     let emptyBay = CargoBay(level: level(.cargo))
     return BrickCatalog.bricks.filter {
       guard reachable.contains($0.destination), let body = OrbitCatalog.byName[$0.destination]
       else { return false }
-      return canLand(on: body) && $0.isCollectible(at: date) && emptyBay.canFitInEmptyBay($0)
+      return canLand(on: body) && emptyBay.canFitInEmptyBay($0)
     }
   }
 
@@ -601,25 +596,19 @@ struct GameProgress: Codable {
   ) -> Bool {
     expireCargo(at: date)
     let day = period ?? OrbitCatalog.day(containing: date)
-    guard canCollect(at: date, period: day) else { return false }
-    let previousOffer = offer(on: day)
-    guard previousOffer?.isCollectible(at: date) != true else { return false }
+    guard canCollect(at: date, period: day), offer(on: day) == nil else { return false }
+
     observeCargoDay(day)
     let minimumDistance = departureSpeed * engineScale * 0.5
     let initialDestinations = reachable.filter { name in
       guard let body = OrbitCatalog.byName[name], let center = centers[name] else { return false }
       return body.surfaceDistance(from: position, center: center) > minimumDistance
     }
-    let candidates = eligibleBricks(in: initialDestinations, at: date)
-    let unseen = previousOffer?.unseenCandidates(in: candidates) ?? candidates
-    guard let brick = BrickCatalog.draw(from: unseen, random: &random) else { return false }
-    let payout = quotedPayout(for: brick)
-    if var replacement = previousOffer {
-      replacement.replace(with: brick.destination, payout: payout)
-      dailyOffer = replacement
-    } else {
-      dailyOffer = DailyCargoOffer(day: day, destination: brick.destination, payout: payout)
-    }
+    let candidates = eligibleBricks(in: initialDestinations)
+    guard let brick = BrickCatalog.draw(from: candidates, random: &random) else { return false }
+
+    dailyOffer = DailyCargoOffer(
+      day: day, destination: brick.destination, payout: quotedPayout(for: brick))
     return true
   }
 
@@ -633,7 +622,7 @@ struct GameProgress: Codable {
       return false
     }
     let replaced = offer.reroll(
-      candidates: eligibleBricks(in: reachable, at: date), bay: bay, allowance: level(.rerolls),
+      candidates: eligibleBricks(in: reachable), bay: bay, allowance: level(.rerolls),
       payoutFor: quotedPayout(for:), random: &random)
     dailyOffer = offer
     return replaced
@@ -709,6 +698,11 @@ struct GameProgress: Codable {
 
   func canDeliver(_ brick: CargoBrick, at date: Date) -> Bool {
     flight == nil && brick.destination == dockedAt && !brick.isExpired(at: date)
+      && (brick.definition.deliveryWindow?.includes(date) ?? true)
+  }
+
+  func deliverableCargoIDs(at date: Date) -> Set<UUID> {
+    Set(cargo.lazy.filter { canDeliver($0, at: date) }.map(\.id))
   }
 
   mutating func deliverBrick(id: UUID, at date: Date) -> Int? {
